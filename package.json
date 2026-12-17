@@ -7,14 +7,28 @@
     "node": ">=22.16"
   },
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "react-router dev",
     "test": "node --test test/*.test.js",
-    "check": "npm test && wrangler deploy --dry-run",
-    "deploy": "wrangler deploy",
-    "test:live": "node test/live.js"
+    "check": "npm test && npm run build && wrangler deploy --dry-run",
+    "deploy": "npm run build && wrangler deploy",
+    "test:live": "node test/live.js",
+    "build": "react-router build",
+    "preview": "npm run build && wrangler dev",
+    "dev:test": "wrangler dev --port 8792 --persist-to .wrangler/test",
+    "test:ui": "node test/browser.js"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.2",
+    "@react-router/dev": "7.18.8",
+    "playwright": "1.66.0",
+    "vite": "7.3.8",
     "wrangler": "4.175.0",
     "ws": "^8.23.3"
+  },
+  "dependencies": {
+    "isbot": "5.2.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "7.18.8"
   }
 }

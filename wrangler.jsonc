@@ -1,9 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "encuentro-desarrolladores-2026",
-  "main": "src/worker.js",
+  "main": "./src/worker.js",
   "compatibility_date": "2026-06-01",
-  "assets": { "directory": "./public", "run_worker_first": ["/live"] },
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "encuentro.elfrontend.com", "custom_domain": true }],
   "durable_objects": { "bindings": [{ "name": "EVENT", "class_name": "EventRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EventRoom"] }],
 }

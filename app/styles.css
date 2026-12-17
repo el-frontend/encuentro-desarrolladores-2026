@@ -1,20 +1,20 @@
 @font-face {
   font-family: Space;
-  src: url(fonts/SpaceGrotesk_400Regular.ttf);
+  src: url(/fonts/SpaceGrotesk_400Regular.ttf);
   font-weight: 400;
 }
 @font-face {
   font-family: Space;
-  src: url(fonts/SpaceGrotesk_700Bold.ttf);
+  src: url(/fonts/SpaceGrotesk_700Bold.ttf);
   font-weight: 700;
 }
 @font-face {
   font-family: Display;
-  src: url(fonts/BarlowCondensed_700Bold.ttf);
+  src: url(/fonts/BarlowCondensed_700Bold.ttf);
 }
 @font-face {
   font-family: Mono;
-  src: url(fonts/DMMono_400Regular.ttf);
+  src: url(/fonts/DMMono_400Regular.ttf);
 }
 :root {
   color-scheme: dark;
@@ -23,10 +23,10 @@
   --muted: #a6a6ab;
   --line: #323236;
   --panel: #1a1a1d;
-  --havana: url(art/havana.webp);
-  --tier: url(art/tier.webp);
-  --learn: url(art/learn.webp);
-  --mark: url(art/logo.svg);
+  --havana: url(/art/havana.webp);
+  --tier: url(/art/tier.webp);
+  --learn: url(/art/learn.webp);
+  --mark: url(/art/logo.svg);
 }
 * {
   box-sizing: border-box;
@@ -742,27 +742,27 @@ form {
 [hidden] {
   display: none !important;
 }
-body.audience {
+.room.audience {
   display: grid;
   place-items: center;
   min-height: 100dvh;
   background: black;
 }
-body.audience main {
+.room.audience main {
   display: block;
   width: min(100vw, 177.7778dvh);
   max-width: none;
   margin: 0;
 }
-body.audience header,
-body.audience nav,
-body.audience aside,
-body.audience #strip,
-body.audience .help {
+.room.audience header,
+.room.audience nav,
+.room.audience aside,
+.room.audience #strip,
+.room.audience .help {
   display: none;
 }
-body.audience #stage,
-body.audience #slide {
+.room.audience #stage,
+.room.audience #slide {
   border: 0;
   border-radius: 0;
 }
@@ -774,7 +774,7 @@ body.audience #slide {
   opacity: 0.1;
   z-index: 9;
 }
-body.audience #back {
+.room.audience #back {
   display: flex;
 }
 #back:hover,
@@ -929,28 +929,9 @@ kbd {
   width: 100%;
   margin-top: 6px;
 }
-body:not(.guest) #community,
-.guest #strip,
-.guest .help,
-.guest nav .flex,
-.guest #reset,
-.guest #play,
-.guest #window,
-.guest #currentSpeaker + .flex,
-.guest #questions,
-body:not(.guest) #login,
-.screen #back {
-  display: none !important;
-}
 .guest #currentSpeaker {
   pointer-events: none;
   margin-bottom: 0;
-}
-.guest #currentSpeaker > svg {
-  display: none;
-}
-.guest #questionPanel:not(:has(#votes button)) {
-  display: none;
 }
 .guest .grade,
 .guest .slots button {
@@ -1070,8 +1051,8 @@ body:not(.guest) #login,
     max-width: 92%;
   }
 }
-body.screen #back,
-body.screen #network[hidden] {
+.room.screen #back,
+.room.screen #network[hidden] {
   display: none !important;
 }
 .guest #currentSpeaker:disabled {
@@ -1086,7 +1067,7 @@ body.screen #network[hidden] {
 .guest #deck {
   grid-area: auto;
 }
-body.screen .slideFoot .person {
+.room.screen .slideFoot .person {
   max-width: 50%;
 }
 .guest #community p {
@@ -1103,4 +1084,11 @@ body.screen .slideFoot .person {
 }
 .guest #logout {
   display: none;
+}
+.guest .slots button:disabled {
+  opacity: 1;
+}
+.room.audience #deck {
+  position: static;
+  padding: 0;
 }
