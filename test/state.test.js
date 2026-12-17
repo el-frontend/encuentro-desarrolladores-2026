@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initial, transition, snapshot } from '../src/state.js'
-import { slides } from '../public/agenda.js'
+import { slides } from '../src/agenda.js'
 const host = { id: 'host', host: true }
 const guest = { id: 'guest', host: false }
 const apply = (state, type, params = {}, time = 0, actor = host) =>

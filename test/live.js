@@ -30,7 +30,25 @@ function join(key = '', id = crypto.randomUUID()) {
 try {
   const http = await fetch(origin)
   assert.equal(http.status, 200)
-  assert.match(await http.text(), /Encuentro de desarrolladores cubanos/)
+  const html = await http.text()
+  assert.match(html, /Encuentro de desarrolladores cubanos/)
+  assert.match(html, /id="login"/)
+  assert.ok(!html.includes(key))
+  const screen = await fetch(origin + '/screen')
+  assert.equal(screen.status, 200)
+  const capture = await screen.text()
+  assert.match(capture, /class="room guest audience screen"/)
+  assert.doesNotMatch(capture, /<aside|<header|id="login"/)
+  assert.ok(!capture.includes(key))
+  const policy = http.headers.get('content-security-policy')
+  if (policy) {
+    const nonce = policy.match(/'nonce-([^']+)'/)?.[1]
+    assert.ok(nonce && html.includes('nonce="' + nonce + '"'))
+    assert.ok(!capture.includes(nonce))
+  }
+  assert.equal((await fetch(origin + '/art/logo.svg')).status, 200)
+  assert.equal((await fetch(origin + '/live')).status, 426)
+  assert.equal((await fetch(origin + '/missing-page')).status, 404)
   const invalid = join('invalid')
   assert.equal((await invalid.wait('close')).code, 4003)
   const host = join(key),

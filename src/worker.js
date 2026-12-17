@@ -1,10 +1,16 @@
+import { createRequestHandler } from 'react-router'
 import { DurableObject } from 'cloudflare:workers'
 import { initial, transition, label, snapshot } from './state.js'
+
+const handleRequest = createRequestHandler(
+  () => import('virtual:react-router/server-build'),
+  import.meta.env.MODE,
+)
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    if (url.pathname !== '/live') return new Response('Not found', { status: 404 })
+    if (url.pathname !== '/live') return handleRequest(request)
     if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return new Response('WebSocket required', { status: 426 })
     if (request.headers.get('Origin') !== url.origin)

@@ -1,4 +1,4 @@
-import { slides, defaults } from '../public/agenda.js'
+import { slides, defaults } from './agenda.js'
 
 export const validIndex = (n, size) => Number.isInteger(n) && n >= 0 && n < size
 export function label(value, limit = 24) {
