@@ -15,7 +15,9 @@
     "build": "react-router build",
     "preview": "npm run build && wrangler dev",
     "dev:test": "wrangler dev --port 8792 --persist-to .wrangler/test",
-    "test:ui": "node test/browser.js"
+    "test:ui": "node test/browser.js",
+    "test:round": "node test/round.js",
+    "test:rehearsal": "node test/rehearsal.js"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.2",

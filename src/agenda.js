@@ -1,3 +1,30 @@
+export const quickQuestions = [
+  { title: '¿Qué área prefieres?', options: ['Backend', 'Frontend', 'Fullstack'] },
+  {
+    title: '¿Qué lenguaje prefieres?',
+    options: ['Rust', 'Go', 'JavaScript', 'C++', 'Python', 'TypeScript', 'Java', 'Otro'],
+  },
+  {
+    title: '¿Con qué sistema programas?',
+    options: ['Linux', 'macOS', 'Windows', 'Otro'],
+  },
+  {
+    title: '¿Qué editor usas más?',
+    options: ['VS Code', 'Cursor', 'Vim / Neovim', 'JetBrains', 'Zed', 'Otro'],
+  },
+  {
+    title: '¿Cómo prefieres trabajar?',
+    options: ['En remoto', 'En la oficina', 'Híbrido'],
+  },
+  {
+    title: '¿Cuándo programas mejor?',
+    options: ['Por la mañana', 'Por la tarde', 'Por la noche', 'De madrugada'],
+  },
+]
+export const questionMs = 10_000
+export const roundMs = questionMs * quickQuestions.length
+export const quickSlide = 6
+
 export const slides = [
   [
     'Inicio',
@@ -62,10 +89,11 @@ export const slides = [
     '17%',
   ],
   ['Tier List', 'Tier List de modelos de IA', 15, 'tier', [], 'center'],
+  ['Rápidas', 'Preguntas rápidas', 5, 'learn', quickQuestions.map((q) => q.title), 'right'],
   [
     'Cierre',
     'Rumbo a 2027',
-    10,
+    5,
     'tier',
     [
       '¿Qué te atreves a predecir para 2027?',

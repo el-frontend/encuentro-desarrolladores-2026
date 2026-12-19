@@ -1,0 +1,120 @@
+import { moderator } from './state.js'
+
+const encoder = new TextEncoder()
+const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+const digest = async (value) =>
+  hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))))
+
+export function hostMatches(value, key) {
+  if (typeof key !== 'string' || key.length < 24 || typeof value !== 'string') return false
+  const left = encoder.encode(value)
+  const right = encoder.encode(key)
+  return left.length === right.length && crypto.subtle.timingSafeEqual(left, right)
+}
+
+export class Invitations {
+  constructor(sql) {
+    this.sql = sql
+    sql.exec(
+      'CREATE TABLE IF NOT EXISTS avatars (participant TEXT PRIMARY KEY, code INTEGER NOT NULL)',
+    )
+    sql.exec(
+      'CREATE TABLE IF NOT EXISTS biographies (participant TEXT PRIMARY KEY, bio TEXT NOT NULL)',
+    )
+    sql.exec(`CREATE TABLE IF NOT EXISTS invitations (
+      digest TEXT PRIMARY KEY, participant TEXT NOT NULL, name TEXT NOT NULL,
+      screen INTEGER NOT NULL, expires INTEGER NOT NULL
+    )`)
+  }
+
+  getBio(id) {
+    return (
+      this.sql.exec('SELECT bio FROM biographies WHERE participant = ?', id).toArray()[0]?.bio ??
+      ''
+    )
+  }
+
+  saveBio(id, bio) {
+    if (bio)
+      this.sql.exec(
+        'INSERT OR REPLACE INTO biographies (participant, bio) VALUES (?, ?)',
+        id,
+        bio,
+      )
+    else this.sql.exec('DELETE FROM biographies WHERE participant = ?', id)
+  }
+
+  async create(people, key, batch, spectator = false) {
+    const secret = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(key),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    )
+    const sign = async (fields) =>
+      hex(
+        new Uint8Array(
+          await crypto.subtle.sign('HMAC', secret, encoder.encode(JSON.stringify(fields))),
+        ),
+      )
+    // The same batch can be retried without changing the links. A new batch
+    // creates new links, but the same email still gets only one ballot.
+    const entries = await Promise.all(
+      people.map(async (person) => {
+        const id = person
+          ? (await sign(['participant', person.email])).slice(0, 32)
+          : crypto.randomUUID()
+        const ticket = await sign(['invitation', batch, id, person?.name])
+        return { ...person, id, ticket, hash: await digest(ticket) }
+      }),
+    )
+    const now = Date.now()
+    this.sql.exec('DELETE FROM invitations WHERE expires <= ?', now)
+    this.sql.exec(
+      'DELETE FROM avatars WHERE participant NOT IN (SELECT participant FROM invitations)',
+    )
+    this.sql.exec(
+      'DELETE FROM biographies WHERE participant != ? AND participant NOT IN (SELECT participant FROM invitations)',
+      'moderator',
+    )
+    const avatars = new Map(
+      this.sql
+        .exec('SELECT participant, code FROM avatars')
+        .toArray()
+        .map((row) => [row.participant, row.code]),
+    )
+    const used = new Set(avatars.values())
+    used.add(moderator.avatar)
+    for (const { hash, id, name } of entries) {
+      if (name && !avatars.has(id)) {
+        let code = crypto.getRandomValues(new Uint16Array(1))[0] & 4095
+        while (used.size < 4096 && used.has(code)) code = (code + 1) % 4096
+        used.add(code)
+        this.sql.exec('INSERT INTO avatars (participant, code) VALUES (?, ?)', id, code)
+      }
+      this.sql.exec(
+        'INSERT OR IGNORE INTO invitations (digest, participant, name, screen, expires) VALUES (?, ?, ?, ?, ?)',
+        hash,
+        id,
+        name || '',
+        name ? 0 : spectator ? 2 : 1,
+        now + 30 * 86400_000,
+      )
+    }
+    return entries
+  }
+
+  async lookup(token) {
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return
+    const [ticket] = this.sql
+      .exec(
+        'SELECT participant AS id, name, screen, expires, code AS avatar FROM invitations LEFT JOIN avatars USING (participant) WHERE digest = ? AND expires > ?',
+        await digest(token),
+        Date.now(),
+      )
+      .toArray()
+    // The existing screen column stores 0 for participants, 1 for OBS and 2 for spectators.
+    if (ticket) return { ...ticket, screen: ticket.screen === 1, spectator: ticket.screen === 2 }
+  }
+}

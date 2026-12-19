@@ -1,11 +1,78 @@
+import { moderator } from '../../src/state'
+import { Avatar } from './avatar'
 import { useEffect, useState } from 'react'
-import { slides, grades, colors } from '../../src/agenda'
+import { slides, grades, colors, quickSlide } from '../../src/agenda'
+import { QuickPanel } from './quick'
 import { fmt, Icon, initials, pad } from './shared'
 
 const minutes = slides.reduce((sum, slide) => sum + slide[2], 0)
 
+function speaking(person, state) {
+  return person.name === state.speaker && person.avatar === state.speakerAvatar
+}
+
+function Participants({ room, open }) {
+  const { roster, state, spectator, count } = room
+  return (
+    <section className="panel" id="participants" aria-labelledby="participantsTitle">
+      <div className="spread">
+        <h2 id="participantsTitle">Participantes</h2>
+        <span className="tag">{count}</span>
+      </div>
+      <div className="roster">
+        {roster.map((person) => {
+          const current = speaking(person, state)
+          const { name, avatar, bio, host } = person
+          const summary = (
+            <>
+              <Avatar code={avatar} />
+              <span className="fill">
+                <b>{name}</b>
+                <small>
+                  {current
+                    ? 'Tiene la palabra'
+                    : host
+                      ? 'Moderador'
+                      : bio
+                        ? 'Ver biografía'
+                        : 'Participante'}
+                </small>
+              </span>
+              {current && <Icon name="mic" />}
+              {!!bio && <Icon name="arrow" />}
+            </>
+          )
+          const key = JSON.stringify([name, avatar])
+          const row = 'profileRow' + (current ? ' speaking' : '')
+          return bio ? (
+            <details key={key}>
+              <summary className={row} aria-label={'Biografía de ' + name}>
+                {summary}
+              </summary>
+              <p>{bio}</p>
+            </details>
+          ) : (
+            <div key={key} className={row}>
+              {summary}
+            </div>
+          )
+        })}
+        {!count && <p>Esperando a los participantes…</p>}
+      </div>
+      {!spectator && (
+        <button className="ghost editBio" onClick={() => open('profile')}>
+          <Icon name="edit" /> Mi biografía
+        </button>
+      )}
+    </section>
+  )
+}
+
 function Timers({ room, open }) {
   const { state, host, offset, command, roster, notice } = room
+  const speaker = roster.find((person) => speaking(person, state))
+  const isModerator = speaker?.host ?? speaking(moderator, state)
+  const Speaker = host ? 'button' : 'div'
   const [now, setNow] = useState(0)
   useEffect(() => {
     if (!state.running) return
@@ -19,63 +86,40 @@ function Timers({ room, open }) {
   const budget = duration * 60000
   const total = state.blocks.reduce((sum, time) => sum + time, delta)
   function random() {
-    const guests = roster.filter((p) => !p.host && p.name !== state.speaker)
+    const guests = roster.filter((p) => !p.host && !speaking(p, state))
     const queue = guests.filter((p) => p.hand)
     const pool = queue.length ? queue : guests
-    if (!pool.length) return notice('Todavía no hay otros participantes con alias.')
-    command('speaker', { name: pool[Math.floor(Math.random() * pool.length)].name })
+    if (!pool.length) return notice('Todavía no hay otros participantes.')
+    const { name, tag } = pool[Math.floor(Math.random() * pool.length)]
+    command('speaker', { name, tag })
   }
   return (
     <>
-      <section className="panel">
+      <section className="panel speakerCard">
         <div className="spread">
-          <span className="eyebrow">Tiempo del encuentro</span>
-          {host && (
-            <button
-              className="square ghost"
-              id="reset"
-              title="Reiniciar encuentro"
-              aria-label="Reiniciar encuentro"
-              onClick={() => open('reset')}
-            >
-              <Icon name="reset" />
-            </button>
-          )}
-        </div>
-        <div id="clock" className="spread">
-          <span id="total">{fmt(total, true)}</span>
-          {host && (
-            <button className="primary" id="play" onClick={() => command('timer')}>
-              <Icon name={state.running ? 'pause' : 'play'} />
-              {state.running ? 'Pausar' : state.blocks.some(Boolean) ? 'Seguir' : 'Iniciar'}
-            </button>
-          )}
-        </div>
-        <div className="bar">
-          <div id="progress" style={{ width: Math.min(100, (elapsed / budget) * 100) + '%' }} />
-        </div>
-        <div className="spread">
-          <small id="block">
-            {name} · {Math.floor(total / 60000)}/{minutes} min
-          </small>
-          <span className={'mono' + (elapsed > budget ? ' over' : '')} id="blockTime">
-            {fmt(elapsed)} / {fmt(budget)}
-          </span>
-        </div>
-      </section>
-      <section className="panel">
-        <div className="spread">
-          <h2>Tiene la palabra</h2>
+          <h2>
+            <Icon name="mic" /> Tiene la palabra
+          </h2>
           <span id="turn">{fmt(state.turn + delta)}</span>
         </div>
-        <button id="currentSpeaker" disabled={!host} onClick={() => open('speaker')}>
-          <span className="avatar">{initials(state.speaker)}</span>
+        <Speaker
+          id="currentSpeaker"
+          aria-live="polite"
+          aria-atomic="true"
+          onClick={host ? () => open('speaker') : undefined}
+        >
+          {state.speakerAvatar != null ? (
+            <Avatar code={state.speakerAvatar} />
+          ) : (
+            <span className="avatar">{initials(state.speaker)}</span>
+          )}
           <span className="fill">
             <b>{state.speaker}</b>
-            <small>{state.speaker === 'Carlos Chao' ? 'Moderador' : 'Participante'}</small>
+            <small>{isModerator ? 'Moderador' : 'Participante'}</small>
           </span>
           {host && <Icon name="arrow" />}
-        </button>
+        </Speaker>
+        {speaker?.bio && <p className="speakerBio">{speaker.bio}</p>}
         {host && (
           <div className="flex">
             <button id="choose" className="fill" onClick={() => open('speaker')}>
@@ -89,15 +133,58 @@ function Timers({ room, open }) {
           </div>
         )}
       </section>
+      {!room.spectator && (
+        <section className="panel">
+          <div className="spread">
+            <span className="eyebrow">Tiempo del encuentro</span>
+            {host && (
+              <button
+                className="square ghost"
+                id="reset"
+                title="Reiniciar encuentro"
+                aria-label="Reiniciar encuentro"
+                onClick={() => open('reset')}
+              >
+                <Icon name="reset" />
+              </button>
+            )}
+          </div>
+          <div id="clock" className="spread">
+            <span id="total">{fmt(total, true)}</span>
+            {host && (
+              <button className="primary" id="play" onClick={() => command('timer')}>
+                <Icon name={state.running ? 'pause' : 'play'} />
+                {state.running
+                  ? 'Pausar'
+                  : state.blocks.some(Boolean)
+                    ? 'Seguir'
+                    : state.preview
+                      ? 'Probar reloj'
+                      : 'Iniciar'}
+              </button>
+            )}
+          </div>
+          <div className="bar">
+            <div id="progress" style={{ width: Math.min(100, (elapsed / budget) * 100) + '%' }} />
+          </div>
+          <div className="spread">
+            <small id="block">
+              {name} · {Math.floor(total / 60000)}/{minutes} min
+            </small>
+            <span className={'mono' + (elapsed > budget ? ' over' : '')} id="blockTime">
+              {fmt(elapsed)} / {fmt(budget)}
+            </span>
+          </div>
+        </section>
+      )}
     </>
   )
 }
 
-function Votes({ room: { state, tally, mine, host, alias, command }, open }) {
+function Votes({ room: { state, tally, mine, host, command } }) {
   const index = state.selected
   const count = tally[index].reduce((a, b) => a + b, 0)
   function vote(rank) {
-    if (!host && !alias) return open('nickname')
     command('vote', { index, rank })
   }
   return (
@@ -131,6 +218,7 @@ function Votes({ room: { state, tally, mine, host, alias, command }, open }) {
 function Questions({ room, open }) {
   const { host, state, command } = room
   const { index, models, ranks, selected } = state
+  if (index === quickSlide) return <QuickPanel room={room} open={open} />
   const tier = index === 5
   if (!host && !tier) return null
   const questions = slides[index][4],
@@ -191,32 +279,36 @@ function Questions({ room, open }) {
           )}
         </div>
       )}
-      {tier && <Votes room={room} open={open} />}
+      {tier && <Votes room={room} />}
     </section>
   )
 }
 
 export function Panels({ room, open }) {
-  const { host, count, hand, alias, send } = room
+  const { host, count, hand, alias, send, spectator } = room
   return (
     <aside>
       <Timers room={room} open={open} />
-      {!host && (
+      {!host && !spectator && (
         <section className="panel" id="community">
           <div className="spread">
             <h2>Participa</h2>
-            <span id="online" className="tag">
+            <a href="#participants" id="online" className="tag">
               {count} en la sala
-            </span>
+            </a>
           </div>
-          <p id="visitorNote" className="note">
-            {alias
-              ? 'Estás participando como ' + alias + '.'
-              : 'Elige un alias para mostrar tu cursor, pedir la palabra y votar. También puedes seguir la charla sin identificarte.'}
-          </p>
-          <button id="profile" className={alias ? '' : 'primary'} onClick={() => open('nickname')}>
-            {alias ? 'Cambiar alias' : 'Elegir alias'}
-          </button>
+          <div className="flex" id="visitorNote">
+            <Avatar code={room.avatar} />
+            <b className="fill">{alias}</b>
+            <button
+              className="ghost square"
+              aria-label="Editar mi biografía"
+              title="Editar mi biografía"
+              onClick={() => open('profile')}
+            >
+              <Icon name="edit" />
+            </button>
+          </div>
           {alias && (
             <button
               id="raise"
@@ -228,7 +320,8 @@ export function Panels({ room, open }) {
           )}
         </section>
       )}
-      <Questions room={room} open={open} />
+      {!spectator && <Questions room={room} open={open} />}
+      <Participants room={room} open={open} />
     </aside>
   )
 }

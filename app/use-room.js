@@ -1,35 +1,63 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { initial, snapshot } from '../src/state'
+import { initial, snapshot, questionAt } from '../src/state'
+import { questionMs } from '../src/agenda'
 
-function getSessionId() {
-  const key = 'encuentro-id'
+function useRoundClock({ state, offset, results }) {
+  const start = state.roundStart
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (start === null || results) return
+    let timer
+    function update() {
+      clearTimeout(timer)
+      const now = Date.now() + offset
+      setTick(now)
+      if (questionAt(start, now) >= 0) timer = setTimeout(update, 1000 - ((now - start) % 1000))
+    }
+    update()
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [start, offset, results])
+  if (start === null || results) return null
+  const now = Math.max(tick, start)
+  const index = questionAt(start, now)
+  return { index, seconds: Math.ceil((start + (index + 1) * questionMs - now) / 1000) }
+}
+
+function remember(key, value) {
   try {
-    const saved = localStorage.getItem(key)
-    if (
-      saved &&
-      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(saved)
-    )
-      return saved
-    const id = crypto.randomUUID()
-    localStorage.setItem(key, id)
-    return id
+    if (value) sessionStorage.setItem(key, value)
+    else sessionStorage.removeItem(key)
   } catch {
-    return crypto.randomUUID()
+    /* Storage can be disabled. The original link still works. */
   }
 }
 
-export function useRoom(screen) {
+export function useRoom(screen, spectator) {
   const [data, setData] = useState(() => ({ ...snapshot(initial(), '', 0), offset: 0 }))
+  const round = useRoundClock(data)
   const [presence, setPresence] = useState({ count: 0, roster: [], hand: false })
-  const [status, setStatus] = useState('Conectando a la sala…')
+  const [status, setStatus] = useState('')
   const [host, setHost] = useState(false)
   const [alias, setAlias] = useState('')
   const [message, setMessage] = useState('')
-  const [session, setSession] = useState(0)
-  const key = useRef('')
-  const name = useRef('')
+  const [access, setAccess] = useState(null)
+  const [admitted, setAdmitted] = useState(false)
+  const [invitation, setInvitation] = useState(null)
+  const [link, setLink] = useState(null)
+  const fragment = screen ? 'pantalla' : spectator ? 'invitado' : 'invitacion'
+  const savedKey = screen
+    ? 'encuentro-screen'
+    : spectator
+      ? 'encuentro-view'
+      : 'encuentro-invitation'
+  const [avatar, setAvatar] = useState(null)
   const socket = useRef(null)
   const pointer = useRef(null)
+  const confetti = useRef(null)
   const timer = useRef(null)
   const notice = useCallback((text) => {
     setMessage(text)
@@ -37,28 +65,92 @@ export function useRoom(screen) {
     timer.current = setTimeout(() => setMessage(''), 3200)
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
-  function authenticate(value) {
-    key.current = value
+  const enter = useCallback((credentials) => {
+    setAvatar(null)
     setHost(false)
+    setAdmitted(false)
+    setAlias('')
+    setMessage('')
     setPresence({ count: 0, roster: [], hand: false })
-    setStatus('Conectando a la sala…')
-    setSession((s) => s + 1)
+    setStatus(credentials ? 'Conectando a la sala…' : '')
+    setAccess(credentials)
+    setLink(null)
+  }, [])
+
+  function authenticate(value) {
+    remember(savedKey, null)
+    enter(value ? { key: value } : null)
   }
 
   useEffect(() => {
+    function followLink() {
+      if (location.hash.startsWith('#' + fragment + '=')) location.reload()
+    }
+    window.addEventListener('hashchange', followLink)
+    return () => window.removeEventListener('hashchange', followLink)
+  }, [fragment])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.hash.slice(1))
+    const ticket = params.get(fragment)
+    if (ticket === null) {
+      try {
+        const saved = sessionStorage.getItem(savedKey)
+        if (saved) enter({ ticket: saved, ready: true })
+      } catch {
+        /* Open the invitation again if storage is unavailable. */
+      }
+      return
+    }
+    remember(savedKey, null)
+    if (screen || spectator) {
+      enter({ ticket })
+      return
+    }
+    const controller = new AbortController()
+    setInvitation({ loading: true })
+    fetch('/invitation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const person = res.ok ? await res.json() : null
+        if (controller.signal.aborted) return
+        setInvitation(
+          person
+            ? { name: person.name, avatar: person.avatar, bio: person.bio || '', ticket }
+            : {
+                error:
+                  'La invitación no es válida o ya venció. Pide un enlace nuevo al moderador.',
+              },
+        )
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setInvitation({
+            error: 'No se pudo verificar la invitación. Vuelve a cargar la página.',
+          })
+      })
+    return () => controller.abort()
+  }, [screen, spectator, fragment, savedKey, enter])
+
+  useEffect(() => {
+    if (!access) return
+    const join = { type: 'join', ...access, screen, spectator }
     let active = true,
       retry = 0,
       timeout,
       lastSeen = 0,
       client
-    const id = getSessionId()
     function connect() {
       client = new WebSocket(
         (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live',
       )
       client.onopen = () => {
         lastSeen = Date.now()
-        client.send(JSON.stringify({ type: 'join', id, key: key.current, screen }))
+        client.send(JSON.stringify(join))
       }
       client.onmessage = (event) => {
         lastSeen = Date.now()
@@ -66,22 +158,43 @@ export function useRoom(screen) {
         const packet = JSON.parse(event.data)
         switch (packet.type) {
           case 'welcome':
+            // A reconnect must not overwrite a biography edited since the first join.
+            delete join.bio
             setHost(packet.host)
-            if (!packet.host && name.current && !screen)
-              client.send(JSON.stringify({ type: 'profile', name: name.current }))
+            if (access.ticket) {
+              remember(savedKey, access.ticket)
+              history.replaceState(history.state, '', location.pathname)
+            }
+            if (!packet.host && !screen) setAlias(packet.name)
+            setAvatar(packet.avatar)
             break
           case 'state':
+            setAdmitted(true)
             retry = 0
             socket.current = client
             setData({ ...packet, offset: packet.now - lastSeen })
             setStatus('')
             break
-          case 'presence':
-            setPresence({ count: packet.count, hand: packet.hand, roster: packet.roster || [] })
+          case 'invitation':
+            setLink((prev) => {
+              if (!prev?.items) return packet
+              const updates = new Map(packet.items?.map((item) => [item.email, item]))
+              return {
+                ...packet,
+                items: prev.items.map((item) => updates.get(item.email) || item),
+              }
+            })
             break
-          case 'profile':
-            name.current = packet.name
-            setAlias(packet.name)
+          case 'presence':
+            setPresence({
+              count: packet.count,
+              hand: packet.hand,
+              roster: packet.roster || [],
+              bio: packet.bio || '',
+            })
+            break
+          case 'confetti':
+            confetti.current?.(packet.seed)
             break
           case 'cursor':
             pointer.current?.(packet)
@@ -94,11 +207,14 @@ export function useRoom(screen) {
       client.onclose = (event) => {
         if (!active) return
         socket.current = null
-        if (event.code === 4003) {
-          key.current = ''
-          setHost(false)
-          notice('Clave incorrecta o sin configurar.')
+        if (event.code === 4003 || event.code === 4001) {
+          remember(savedKey, null)
+          enter(null)
+          if (event.code === 4003) notice('Clave incorrecta o sin configurar.')
+          else setInvitation({ error: 'El enlace no es válido o ya venció. Solicita uno nuevo.' })
+          return
         }
+        setLink(null)
         setStatus('Reconectando a la sala…')
         timeout = setTimeout(connect, Math.min(12000, 500 * 2 ** retry++))
       }
@@ -117,7 +233,7 @@ export function useRoom(screen) {
       client.close()
       socket.current = null
     }
-  }, [session, screen, notice])
+  }, [access, screen, spectator, notice, savedKey, enter])
 
   const send = useCallback(
     (type, fields = {}) => {
@@ -136,15 +252,29 @@ export function useRoom(screen) {
   )
   return {
     ...data,
+    round,
     ...presence,
     status,
     host,
     alias,
+    avatar,
     message,
+    admitted,
+    spectator,
+    invitation,
+    link,
+    setLink,
+    ready: (bio) =>
+      enter({
+        ticket: invitation.ticket,
+        ready: true,
+        bio: bio === invitation.bio ? undefined : bio,
+      }),
     authenticate,
     send,
     command,
     notice,
     pointer,
+    confetti,
   }
 }

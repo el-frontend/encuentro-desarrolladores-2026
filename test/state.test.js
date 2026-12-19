@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, transition, snapshot } from '../src/state.js'
+import { initial, transition, snapshot, biography } from '../src/state.js'
 import { slides } from '../src/agenda.js'
 const host = { id: 'host', host: true }
 const guest = { id: 'guest', host: false }
@@ -68,4 +68,43 @@ test('Votes can be revised, never exposed to peers and follow retained models', 
   assert.equal(s.models.length, 2)
   assert.deepEqual(s.ballots, {})
   assert.equal(s.index, 0)
+})
+test('Only the host can publish a YouTube URL and the link survives resets and going live', () => {
+  const state = initial()
+  const url = 'https://www.youtube.com/watch?v=abcdefghijk'
+  for (const bad of [
+    'javascript:alert(1)',
+    'https://youtube.com.evil.example/live/abcdefghijk',
+    'https://youtube.com/redirect?q=example.org',
+    'https://example.org',
+    'https://youtu.be/123',
+  ]) {
+    assert.equal(apply(state, 'youtube', { url: bad }), undefined)
+  }
+  assert.equal(apply(state, 'youtube', { url }, 0, guest), undefined)
+  const changed = apply(state, 'youtube', { url })
+  assert.equal(apply(changed, 'reset').youtube, url)
+  assert.equal(apply(changed, 'goLive').youtube, url)
+})
+test('Read-only views cannot vote in the tier list or quick round', () => {
+  const tier = apply(initial(), 'slide', { index: 5 })
+  const round = apply(apply(tier, 'slide', { index: 6 }), 'startRound')
+  for (const actor of [
+    { id: 'watcher', spectator: true },
+    { id: 'obs', screen: true },
+  ]) {
+    assert.equal(apply(tier, 'vote', { index: 0, rank: 2 }, 0, actor), undefined)
+    assert.equal(
+      apply(round, 'answer', { index: 0, choice: 1, start: round.roundStart }, 1, actor),
+      undefined,
+    )
+  }
+})
+
+test('Bios allow plain text and emoji, remove control characters and enforce the limit', () => {
+  assert.equal(biography('  Hola\n\u202e   Cuba 👋  '), 'Hola Cuba 👋')
+  assert.equal(biography('    '), '')
+  assert.equal(biography(42), undefined)
+  assert.equal(biography('a'.repeat(161)), undefined)
+  assert.equal(biography('a'.repeat(160)).length, 160)
 })

@@ -1,1 +1,3 @@
 HOST_KEY=
+# Keep empty locally so the test suite does not send mail.
+RESEND_API_KEY=

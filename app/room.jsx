@@ -1,3 +1,5 @@
+import { YouTube } from './components/youtube'
+import { TourButton } from './components/tour'
 import { useCallback, useEffect, useState } from 'react'
 import { slides } from '../src/agenda'
 import { useRoom } from './use-room'
@@ -5,31 +7,41 @@ import { Icon, pad } from './components/shared'
 import { Stage, artwork } from './components/stage'
 import { Panels } from './components/panels'
 import { Dialog } from './components/dialogs'
+import { Lobby } from './components/access'
 
-function Header({ room: { host, state, authenticate }, open, present, cursors, toggle }) {
+function Header({
+  room: { host, state, authenticate, setLink, spectator },
+  open,
+  present,
+  cursors,
+  toggle,
+}) {
   return (
     <header>
       <div className="flex">
         <div className="brand">ElFrontend</div>
         <div className="divider hideSmall" />
         <b className="hideSmall" id="mode">
-          {host ? 'Sala de control' : 'Encuentro 2026'}
+          {host ? 'Sala de control' : spectator ? 'Invitado · Solo lectura' : 'Encuentro 2026'}
         </b>
         <span id="status" className={'status' + (state.running ? ' running' : '')}>
           {state.running ? 'En curso' : state.blocks.some(Boolean) ? 'En pausa' : 'En espera'}
         </span>
       </div>
       <div className="flex">
-        {!host && (
+        <TourButton open={open} />
+        <YouTube url={state.youtube} edit={host ? () => open('youtube') : null} />
+        {host && (
           <button
-            className="ghost"
-            id="login"
-            aria-label="Moderar"
-            title="Acceso de moderación"
-            onClick={() => open('auth')}
+            id="inviteButton"
+            aria-label="Invitar"
+            onClick={() => {
+              setLink(null)
+              open('invite')
+            }}
           >
-            <Icon name="mic" />
-            <span className="btnLabel">Moderar</span>
+            <Icon name="people" />
+            <span className="btnLabel">Invitar</span>
           </button>
         )}
         <button
@@ -58,7 +70,10 @@ function Header({ room: { host, state, authenticate }, open, present, cursors, t
               id="window"
               className="ghost"
               aria-label="Abrir pantalla limpia"
-              onClick={() => window.open('/screen', '_blank', 'noopener')}
+              onClick={() => {
+                setLink(null)
+                open('screenLink')
+              }}
             >
               <Icon name="window" />
               <span className="btnLabel">Pantalla limpia</span>
@@ -68,19 +83,19 @@ function Header({ room: { host, state, authenticate }, open, present, cursors, t
         <button
           id="present"
           className="primary"
-          title="Presentar en esta pantalla (F)"
-          aria-label="Presentar"
+          title={spectator ? 'Pantalla completa (F)' : 'Presentar en esta pantalla (F)'}
+          aria-label={spectator ? 'Pantalla completa' : 'Presentar'}
           onClick={present}
         >
           <Icon name="screen" />
-          <span className="btnLabel">Presentar</span>
+          <span className="btnLabel">{spectator ? 'Pantalla completa' : 'Presentar'}</span>
         </button>
       </div>
     </header>
   )
 }
 
-function Navigation({ room: { host, state, command, roster, count } }) {
+function Navigation({ room: { host, state, command, roster, count, round, send, status } }) {
   const { index } = state
   const hands = roster.filter((p) => p.hand).length
   const go = (index) => command('slide', { index })
@@ -96,10 +111,20 @@ function Navigation({ room: { host, state, command, roster, count } }) {
         {host && (
           <div className="flex">
             <button
+              id="confetti"
+              aria-label="Lanzar confeti"
+              title="Lanzar confeti a toda la sala"
+              disabled={!!status}
+              onClick={() => send('confetti')}
+            >
+              <Icon name="confetti" />
+              <span className="btnLabel">Confeti</span>
+            </button>
+            <button
               className="ghost"
               id="prev"
               aria-label="Anterior"
-              disabled={!index}
+              disabled={!index || !!round}
               onClick={() => go(index - 1)}
             >
               <Icon name="left" />
@@ -108,7 +133,7 @@ function Navigation({ room: { host, state, command, roster, count } }) {
             <button
               id="next"
               aria-label="Siguiente"
-              disabled={index === slides.length - 1}
+              disabled={index === slides.length - 1 || !!round}
               onClick={() => go(index + 1)}
             >
               <span className="btnLabel">Siguiente</span>
@@ -119,11 +144,12 @@ function Navigation({ room: { host, state, command, roster, count } }) {
       </nav>
       {host && (
         <>
-          <div id="strip">
+          <div id="strip" style={{ '--slides': slides.length }}>
             {slides.map((slide, i) => (
               <button
                 key={i}
                 data-slide={i}
+                disabled={!!round}
                 title={slide[1] + ' · ' + slide[2] + ' min'}
                 className={'thumbnail' + (index === i ? ' current' : '')}
                 onClick={() => go(i)}
@@ -140,9 +166,9 @@ function Navigation({ room: { host, state, command, roster, count } }) {
               <kbd>←</kbd> <kbd>→</kbd> Diapositiva　 <kbd>↑</kbd> <kbd>↓</kbd> Pregunta　{' '}
               <kbd>F</kbd> Presentar
             </small>
-            <small id="presence">
+            <a id="presence" href="#participants">
               {count} en la sala · {hands} {hands === 1 ? 'pide turno' : 'piden turno'}
-            </small>
+            </a>
           </div>
         </>
       )}
@@ -150,9 +176,9 @@ function Navigation({ room: { host, state, command, roster, count } }) {
   )
 }
 
-export default function Room({ screen = false }) {
-  const room = useRoom(screen)
-  const { state, host, command, status } = room
+export default function Room({ screen = false, spectator = false }) {
+  const room = useRoom(screen, spectator)
+  const { state, host, command, status, round, admitted } = room
   const [cursors, setCursors] = useState(true)
   const [dialog, open] = useState(null)
   const [presenting, setPresenting] = useState(false)
@@ -164,7 +190,7 @@ export default function Room({ screen = false }) {
   const index = state.index,
     q = state.questions[index]
   useEffect(() => {
-    if (screen) return
+    if (screen || !admitted) return
     function fullscreen() {
       if (!document.fullscreenElement) setPresenting(false)
     }
@@ -178,7 +204,7 @@ export default function Room({ screen = false }) {
       )
         return
       if (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && presenting)) return present()
-      if (!host || !e.key.startsWith('Arrow')) return
+      if (!host || round || !e.key.startsWith('Arrow')) return
       e.preventDefault()
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const next = index + (e.key === 'ArrowLeft' ? -1 : 1)
@@ -194,10 +220,25 @@ export default function Room({ screen = false }) {
       document.removeEventListener('fullscreenchange', fullscreen)
       document.removeEventListener('keydown', onKey)
     }
-  }, [screen, present, presenting, dialog, host, index, q, command])
+  }, [screen, present, presenting, dialog, host, index, q, command, round, admitted])
+  if (!admitted)
+    return (
+      <>
+        <Lobby room={room} screen={screen} open={open} />
+        {(dialog === 'auth' || dialog === 'tour') && (
+          <Dialog kind={dialog} close={() => open(null)} room={room} />
+        )}
+        {room.message && (
+          <div id="message" role="alert">
+            {room.message}
+          </div>
+        )}
+      </>
+    )
   const classes = [
     'room',
     !host && 'guest',
+    spectator && 'spectator',
     (screen || presenting) && 'audience',
     screen && 'screen',
   ]
@@ -214,10 +255,24 @@ export default function Room({ screen = false }) {
           toggle={() => setCursors((c) => !c)}
         />
       )}
+      {state.preview && !screen && !spectator && (
+        <div className="previewNotice">
+          <span>
+            <b>Modo ensayo</b> · Prueba la sala. Los votos y tiempos se borrarán al empezar.
+          </span>
+          {host && (
+            <button id="goLive" className="primary" onClick={() => open('goLive')}>
+              Empezar encuentro
+            </button>
+          )}
+        </div>
+      )}
       <main>
         <div id="deck">
-          {(!screen || room.now > 0) && <Stage room={room} screen={screen} cursors={cursors} />}
-          {!screen && <Navigation room={room} />}
+          {(!screen || room.now > 0) && (
+            <Stage room={room} screen={screen || spectator} cursors={cursors} />
+          )}
+          {!screen && !spectator && <Navigation room={room} />}
         </div>
         {!screen && <Panels room={room} open={open} />}
       </main>

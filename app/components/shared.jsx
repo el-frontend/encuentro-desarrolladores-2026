@@ -1,4 +1,7 @@
 const paths = {
+  confetti:
+    'M3 21 7 8l9 9-13 4ZM6 13l5 5M5 17l2 2M11 7l1-4m2 7q4 0 4-4t4-3M17 13l4-1M16 2v1M21 17v1M3 5h1',
+  edit: 'M15 5l4 4M4 20l4-1L21 6l-4-4L4 15z',
   cursor: 'M4 3l6 18 2-8 8-3z',
   window: 'M3 4h18v16H3zM3 9h18M7 6.5h1',
   screen: 'M3 4h18v13H3zM12 17v4m-4 0h8M10 8l5 2.5-5 2.5z',
@@ -6,6 +9,7 @@ const paths = {
   right: 'M4 12h16m-7-7 7 7-7 7',
   reset: 'M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6',
   play: 'M6 4l13 8-13 8z',
+  link: 'M10 14l4-4M8 10l-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
   pause: 'M7 5v14m10-14v14',
   people:
     'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 .1 0M16 4a4 4 0 0 1 0 7m2 3q4 1 4 6',

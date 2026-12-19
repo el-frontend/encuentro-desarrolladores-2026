@@ -1,5 +1,8 @@
+import { Confetti } from './confetti'
+import { Avatar } from './avatar'
 import { useEffect, useRef, useState } from 'react'
-import { colors, grades, slides } from '../../src/agenda'
+import { colors, grades, slides, quickSlide } from '../../src/agenda'
+import { QuickStage } from './quick'
 import { Icon, pad } from './shared'
 
 const pointerColors = ['#84e5c3', '#c1acff', '#ffd38c', '#ff8ea5', '#a1d8ff']
@@ -30,7 +33,7 @@ function Pointers({ receiver }) {
   }, [receiver])
   return (
     <div id="pointers" aria-hidden="true">
-      {Object.values(items).map(({ tag, x, y, name }) => {
+      {Object.values(items).map(({ tag, x, y, name, avatar }) => {
         const color = pointerColors[parseInt(tag.slice(0, 2), 16) % pointerColors.length]
         return (
           <div
@@ -46,7 +49,10 @@ function Pointers({ receiver }) {
                 fill="currentColor"
               />
             </svg>
-            <span>{name}</span>
+            <span>
+              <Avatar code={avatar} />
+              {name}
+            </span>
           </div>
         )
       })}
@@ -132,7 +138,8 @@ export function Stage({ room, screen, cursors }) {
   const [, topic, , , questions] = slides[index]
   const q = state.questions[index],
     cover = index === 0 && q === 0,
-    tier = index === 5
+    tier = index === 5,
+    quick = index === quickSlide
   const lastMove = useRef(0)
   function move(e) {
     if (!cursors || screen || (!host && !alias) || Date.now() - lastMove.current < 115) return
@@ -148,14 +155,19 @@ export function Stage({ room, screen, cursors }) {
       <div
         id="slide"
         aria-live="polite"
-        className={cover ? 'cover' : tier ? 'tier' : 'topic'}
+        className={cover ? 'cover' : tier ? 'tier' : quick ? 'quick' : 'topic'}
         style={artwork(slides[index])}
       >
         <div className="slideHead">
           <div className="logo">ElFrontend</div>
-          <span>{cover ? '29 DIC 2026' : pad(index + 1) + ' / ' + pad(slides.length)}</span>
+          <span>
+            {state.preview && <b className="previewMark">Ensayo</b>}
+            {cover ? '29 DIC 2026' : pad(index + 1) + ' / ' + pad(slides.length)}
+          </span>
         </div>
-        {tier ? (
+        {quick ? (
+          <QuickStage room={room} />
+        ) : tier ? (
           <Board room={room} />
         ) : (
           <>
@@ -182,19 +194,30 @@ export function Stage({ room, screen, cursors }) {
         )}
         <div className="slideFoot">
           <span className="person">
-            <Icon name="mic" />
+            {state.speakerAvatar != null ? (
+              <Avatar code={state.speakerAvatar} />
+            ) : (
+              <Icon name="mic" />
+            )}
             {speaker}
           </span>
           <span>
             {cover
               ? 'Cubanos por el mundo'
-              : tier
-                ? 'Votación en vivo'
-                : 'Encuentro de desarrolladores cubanos'}
+              : quick
+                ? room.results
+                  ? 'Resultados de la sala'
+                  : room.spectator
+                    ? 'Preguntas rápidas'
+                    : 'Vota desde tu sala'
+                : tier
+                  ? 'Votación en vivo'
+                  : 'Encuentro de desarrolladores cubanos'}
           </span>
         </div>
       </div>
       {cursors && <Pointers receiver={pointer} />}
+      <Confetti receiver={room.confetti} />
     </div>
   )
 }
