@@ -639,6 +639,46 @@ dialog p {
   line-height: 1.5;
   color: #ccc;
 }
+.visitorResultsDialog {
+  width: min(600px, 94vw);
+}
+.visitorResultsButton {
+  width: 100%;
+  margin-top: 12px;
+}
+.visitorResults {
+  display: grid;
+  gap: 22px;
+  margin-top: 18px;
+}
+.visitorResults h4 {
+  margin: 0 0 10px;
+}
+.visitorResults select {
+  margin: 6px 0 12px;
+}
+.visitorResults table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.visitorResults caption {
+  text-align: left;
+  padding-bottom: 8px;
+}
+.visitorResults th,
+.visitorResults td {
+  padding: 7px 5px;
+  border-bottom: 1px solid #46464b;
+  text-align: right;
+}
+.visitorResults th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.visitorResults .review {
+  margin-top: 6px;
+}
 input,
 select {
   font-size: 15px;
@@ -1890,6 +1930,11 @@ summary.profileRow > svg:last-child {
   .spectator aside {
     align-items: start;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spectator #questionPanel,
+  .spectator .quickPanel {
+    grid-column: 1 / -1;
+    order: -1;
   }
   .spectator #participants,
   .spectator .speakerCard {

@@ -105,24 +105,31 @@ export function validateContent(section, value) {
   return questions.every(Boolean) ? questions : null
 }
 
-const freshTier = (models) => ({ ranks: models.map(() => 5), selected: 0, ballots: {} })
+const freshTier = (models) => ({
+  ranks: models.map(() => 5),
+  selected: 0,
+  ballots: {},
+  visitorBallots: {},
+})
 
 function remapTier(previous, progress, models) {
   if (previous.length === models.length && previous.every((name, i) => name === models[i]))
     return progress
   const remap = (list, fallback) =>
     models.map((name) => list[previous.indexOf(name)] ?? fallback)
+  const remapBallots = (ballots) => Object.fromEntries(
+    Object.entries(ballots).map(([id, votes]) => [id, remap(votes, null)]),
+  )
   return {
     ranks: remap(progress.ranks, 5),
     selected: Math.max(0, models.indexOf(previous[progress.selected])),
-    ballots: Object.fromEntries(
-      Object.entries(progress.ballots).map(([id, votes]) => [id, remap(votes, null)]),
-    ),
+    ballots: remapBallots(progress.ballots),
+    visitorBallots: remapBallots(progress.visitorBallots),
   }
 }
 
-function tierProgress({ ranks, selected, ballots }) {
-  return { ranks, selected, ballots }
+function tierProgress({ ranks, selected, ballots, visitorBallots = {} }) {
+  return { ranks, selected, ballots, visitorBallots }
 }
 
 function updateTierLists(state, current, lists) {
@@ -132,7 +139,7 @@ function updateTierLists(state, current, lists) {
   state.savedTiers = Object.fromEntries(Object.entries(current.savedTiers).map(([id, progress]) => {
     const before = current.tierLists.find((tier) => tier.id === id)
     const after = lists.find((tier) => tier.id === id)
-    return [id, remapTier(before.models, progress, after.models)]
+    return [id, remapTier(before.models, tierProgress(progress), after.models)]
   }))
 }
 
@@ -160,6 +167,7 @@ export function initial(models = defaults) {
     roundStart: null,
     roundQuestions: null,
     answers: {},
+    visitorAnswers: {},
     revision: 0,
   }
 }
@@ -181,6 +189,8 @@ export function restore(saved) {
       tierLists: [firstTier(saved.models ?? defaults)],
       activeTierId: principalTier,
       savedTiers: {},
+      visitorBallots: {},
+      visitorAnswers: {},
       ...saved,
       discussion: { ...defaultDiscussion, ...saved.discussion },
       sponsorsVisible: saved.sponsorsVisible === true,
@@ -206,67 +216,96 @@ export function questionAt(start, now, duration = roundMs) {
   return Math.floor((now - start) / questionMs)
 }
 
-export function snapshot(state, id, now) {
-  const { ballots, answers, savedTiers, ...data } = state
-  const tally = state.models.map(() => Array(5).fill(0))
+function tierTally(models, ballots = {}) {
+  const tally = models.map(() => Array(5).fill(0))
   for (const votes of Object.values(ballots)) {
     votes.forEach((rank, index) => {
       if (validIndex(rank, 5)) tally[index][rank]++
     })
   }
-  let results = null
-  if (state.roundStart !== null && now >= state.roundStart + roundDuration(state)) {
-    results = roundContent(state).map(({ options }) => options.map(() => 0))
-    for (const votes of Object.values(answers)) {
-      votes.forEach((choice, index) => {
-        if (validIndex(choice, results[index].length)) results[index][choice]++
-      })
-    }
+  return tally
+}
+
+function quickTally(state, answers, now) {
+  if (state.roundStart === null || now < state.roundStart + roundDuration(state)) return null
+  const results = roundContent(state).map(({ options }) => options.map(() => 0))
+  for (const votes of Object.values(answers)) {
+    votes.forEach((choice, index) => {
+      if (validIndex(choice, results[index].length)) results[index][choice]++
+    })
   }
+  return results
+}
+
+export const voterId = (user) => user.spectator ? user.visitorId : user.id
+
+export function voteField(type, spectator) {
+  if (type === 'answer') return spectator ? 'visitorAnswers' : 'answers'
+  return spectator ? 'visitorBallots' : 'ballots'
+}
+
+export function visitorResults(state, packet) {
+  return {
+    tiers: Object.fromEntries(state.tierLists.map(({ id, models }) => [
+      id,
+      id === state.activeTierId ? packet.tally : tierTally(models, state.savedTiers[id]?.visitorBallots),
+    ])),
+    quick: packet.results,
+  }
+}
+
+export function snapshot(state, id, now, spectator = false) {
+  const { ballots, answers, visitorBallots, visitorAnswers, savedTiers, ...data } = state
+  const tierVotes = spectator ? visitorBallots : ballots
+  const quickVotes = spectator ? visitorAnswers : answers
   return {
     type: 'state',
     state: data,
-    tally,
-    mine: ballots[id] || [],
-    results,
-    picks: answers[id] || [],
+    tally: tierTally(state.models, tierVotes),
+    mine: tierVotes[id] || [],
+    results: quickTally(state, quickVotes, now),
+    picks: quickVotes[id] || [],
     now,
   }
 }
 
 export function transition(current, event, actor, now = Date.now()) {
-  if (actor.screen || actor.spectator) return
+  if (actor.screen) return
   const { type, index } = event
   const active = questionAt(current.roundStart, now, roundDuration(current))
   if (type === 'answer') {
+    const id = voterId(actor)
     if (
-      current.index !== quickSlide ||
+      !id || current.index !== quickSlide ||
       event.start !== current.roundStart ||
       active === -1 ||
       index !== active ||
       !validIndex(event.choice, roundContent(current)[active].options.length)
     )
       return
-    const picks = [...(current.answers[actor.id] || [])]
+    const field = voteField(type, actor.spectator)
+    const picks = [...(current[field][id] || [])]
     if (picks[index] === event.choice) return
     picks[index] = event.choice
-    return { ...current, answers: { ...current.answers, [actor.id]: picks } }
+    return { ...current, [field]: { ...current[field], [id]: picks } }
   }
   if (type === 'vote') {
+    const id = voterId(actor)
     if (
-      current.index !== 5 ||
+      !id || current.index !== 5 ||
       index !== current.selected ||
       !validIndex(event.rank, 5) ||
       event.revision !== current.revision
     )
       return
-    const votes = [...(current.ballots[actor.id] || [])]
+    const field = voteField(type, actor.spectator)
+    const votes = [...(current[field][id] || [])]
     if (votes[index] === event.rank) return
     votes[index] = event.rank
-    return { ...current, ballots: { ...current.ballots, [actor.id]: votes } }
+    return { ...current, [field]: { ...current[field], [id]: votes } }
   }
   if (
-    !actor.host ||
+    !actor.host || actor.spectator ||
     (type === 'content'
       ? event.contentRevision !== current.contentRevision
       : event.revision !== current.revision)
@@ -306,6 +345,7 @@ export function transition(current, event, actor, now = Date.now()) {
       state.roundStart = now
       state.roundQuestions = state.quickQuestions
       state.answers = {}
+      state.visitorAnswers = {}
       state.questions[quickSlide] = 0
       break
     case 'question':
@@ -363,7 +403,7 @@ export function transition(current, event, actor, now = Date.now()) {
       const chosen = state.tierLists.find(({ id }) => id === event.listId)
       if (!chosen) return
       const savedTiers = { ...state.savedTiers, [state.activeTierId]: tierProgress(current) }
-      const progress = savedTiers[chosen.id] ?? freshTier(chosen.models)
+      const progress = savedTiers[chosen.id] ? tierProgress(savedTiers[chosen.id]) : freshTier(chosen.models)
       delete savedTiers[chosen.id]
       Object.assign(state, progress, { activeTierId: chosen.id, models: chosen.models, savedTiers })
       break

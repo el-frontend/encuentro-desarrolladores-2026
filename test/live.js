@@ -9,8 +9,9 @@ const key = readFileSync('.dev.vars', 'utf8')
   .match(/^HOST_KEY=(.+)$/m)[1]
   .trim()
 const sockets = []
-function join(fields = {}) {
-  const socket = new WebSocket(origin.replace('http', 'ws') + '/live', { origin })
+function join(fields = {}, cookie) {
+  const headers = cookie ? { Cookie: cookie } : undefined
+  const socket = new WebSocket(origin.replace('http', 'ws') + '/live', { origin, headers })
   sockets.push(socket)
   const stream = []
   const send = (data) => socket.send(JSON.stringify(data))
@@ -90,8 +91,20 @@ try {
   }
   const monitor = join({ screen: true, ticket: captureTicket })
   assert.equal((await monitor.wait('welcome')).host, false)
-  const spectator = join({ spectator: true, ticket: readTicket })
+  async function visitorCookie() {
+    const page = await fetch(origin + '/invitado')
+    const cookie = page.headers.get('Set-Cookie')
+    assert.match(cookie, /; HttpOnly; SameSite=Lax/i)
+    return cookie.split(';')[0]
+  }
+  const firstVisitor = await visitorCookie()
+  const anotherVisitor = await visitorCookie()
+  const visitorFields = { spectator: true, ticket: readTicket }
+  const spectator = join(visitorFields, firstVisitor)
   assert.equal((await spectator.wait('welcome')).host, false)
+  assert.equal((await spectator.wait('state')).canVote, true)
+  const sameLink = join(visitorFields, anotherVisitor)
+  assert.equal((await sameLink.wait('welcome')).host, false)
   const bio = 'Desarrollador de C++ y Go'
   const viewer = join({ ticket, ready: true, bio })
   const welcome = await viewer.wait('welcome')
@@ -182,8 +195,16 @@ try {
   await control('timer')
   await control('slide', { index: 5 })
   spectator.send({ type: 'vote', rank: 2, index: 0, revision: state.revision })
+  sameLink.send({ type: 'vote', rank: 2, index: 0, revision: state.revision })
   viewer.send({ type: 'vote', rank: 1, index: 0, revision: state.revision })
   await host.wait('state', (p) => p.tally[0][1] === 1)
+  const separate = await host.wait('state', (p) => p.visitorResults.tiers[state.activeTierId][0][2] === 2)
+  assert.equal(separate.tally[0][2], 0)
+  const rejoinedVisitor = join(visitorFields, firstVisitor)
+  const own = await rejoinedVisitor.wait('state')
+  assert.equal(own.visitorResults, undefined)
+  assert.deepEqual(own.mine, [2])
+  assert.deepEqual(own.tally[0], [0, 0, 2, 0, 0])
   viewer.socket.close()
   const again = join({ ticket, ready: true, id: crypto.randomUUID() })
   assert.equal((await again.wait('welcome')).avatar, welcome.avatar)

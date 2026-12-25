@@ -72,7 +72,8 @@ const host = {
 
 export function liveCommand(packet, user) {
   if (Object.hasOwn(shared, packet.type)) {
-    if (user.screen || user.spectator) return 'forbidden'
+    if (user.screen || (user.spectator && packet.type !== 'vote' && packet.type !== 'answer'))
+      return 'forbidden'
     return shared[packet.type](packet) ? 'valid' : 'invalid'
   }
   if (Object.hasOwn(host, packet.type)) {

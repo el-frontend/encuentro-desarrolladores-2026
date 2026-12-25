@@ -43,8 +43,8 @@ export async function invite(host, guest, screen, shots, bio = '') {
 
 export async function watch(host, spectator) {
   await host.click('#inviteButton')
-  await host.getByText('Solo ver', { exact: true }).click()
-  await host.getByText('Crear enlace de invitado').click()
+  await host.getByText('Visitantes', { exact: true }).click()
+  await host.getByText('Crear enlace de visitante').click()
   const spectatorUrl = await host.locator('#personalLink').inputValue()
   assert.ok(spectatorUrl.startsWith(origin + '/invitado#invitado='))
   await host.click('#close')

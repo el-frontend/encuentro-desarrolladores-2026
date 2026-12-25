@@ -109,8 +109,7 @@ export function Lobby({ room, screen, open, publicRaffle }) {
             <p role="alert">{invitation.error}</p>
           ) : room.spectator ? (
             <p>
-              Abre el enlace de solo lectura que te compartió el moderador para ver la
-              presentación.
+              Abre el enlace de visitante para seguir la presentación y votar.
             </p>
           ) : screen ? (
             <p>
@@ -185,7 +184,7 @@ function LinkRow({ item, id, screen, spectator }) {
         {screen
           ? 'Pantalla limpia'
           : spectator
-            ? 'Enlace de invitado'
+            ? 'Enlace de visitante'
             : item.email + (item.sent ? ' · Enviada' : ' · Pendiente')}
       </label>
       <div className="flex">
@@ -194,7 +193,7 @@ function LinkRow({ item, id, screen, spectator }) {
       </div>
       {(screen || spectator) && (
         <a className="primary openScreen" href={url} target="_blank" rel="noreferrer">
-          {spectator ? 'Abrir vista de invitado' : 'Abrir pantalla limpia'}{' '}
+          {spectator ? 'Abrir como visitante' : 'Abrir pantalla limpia'}{' '}
           <Icon name="window" />
         </a>
       )}
@@ -245,7 +244,7 @@ export function CreateLink({ room, screen, close }) {
       <div className="linkResult">
         <div role="status">
           {spectator ? (
-            <p>Comparte el enlace con quienes solo quieran ver la presentación.</p>
+            <p>Comparte el enlace con quienes quieran seguir la presentación y votar.</p>
           ) : screen ? (
             <p>Usa este enlace privado de solo lectura en OBS o Flive.</p>
           ) : (
@@ -302,7 +301,7 @@ export function CreateLink({ room, screen, close }) {
     <>
       {!screen && (
         <div className="inviteTabs">
-          {['Una persona', 'En lote', 'Solo ver'].map((label, i) => (
+          {['Una persona', 'En lote', 'Visitantes'].map((label, i) => (
             <button
               key={label}
               disabled={disabled}
@@ -320,8 +319,8 @@ export function CreateLink({ room, screen, close }) {
       <form id={screen ? 'screenLink' : 'invite'} onSubmit={submit}>
         {spectator ? (
           <p>
-            Quien tenga el enlace podrá seguir la presentación y abrir YouTube. No podrá votar,
-            compartir su cursor ni pedir la palabra.
+            Quien tenga el enlace podrá seguir la presentación y votar en la Tier List y las
+            preguntas rápidas. Sus votos se cuentan aparte.
           </p>
         ) : screen ? (
           <p>
@@ -395,7 +394,7 @@ export function CreateLink({ room, screen, close }) {
           {link?.pending
             ? 'Creando enlaces…'
             : spectator
-              ? 'Crear enlace de invitado'
+              ? 'Crear enlace de visitante'
               : screen
                 ? 'Crear enlace de captura'
                 : bulk

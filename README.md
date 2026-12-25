@@ -22,7 +22,7 @@ La aplicación usa React Router 7 en modo framework con renderizado en el servid
 | `/sorteos/live` | WebSocket de solo lectura para el sorteo activo |
 | `POST /sorteos/participar` | Verificación por correo e inscripción para todos los sorteos |
 | `/sorteos/chat/live` | WebSocket para el chat de espectadores con inscripción verificada |
-| `/invitado` | Vista de la presentación con un enlace de solo lectura |
+| `/invitado` | Vista para visitantes con voto en la Tier List y las preguntas rápidas |
 | `/screen` | Captura privada 16:9 para OBS o Flive |
 | `GET /directo` | Enlace público de YouTube configurado por moderación |
 | `POST /invitation` | Valida el enlace y muestra el nombre y avatar antes de entrar |
@@ -70,7 +70,7 @@ Luis Díaz,luis@example.com
 2. Revisa la lista antes de enviar. Se rechazan direcciones duplicadas y nombres de más de 50 caracteres. Cada persona recibe un correo individual con su enlace. En el resultado puedes copiar cada enlace y reintentar los envíos pendientes. El estado de envío indica que Resend aceptó el correo.
 3. El enlace muestra el nombre asignado por moderación y un avatar de animal. La persona puede escribir una biografía de hasta 160 caracteres antes de marcar **Estoy listo** y pulsar **Entrar a la sala**. El nombre queda fijo. Al recargar la misma pestaña se recupera el acceso. Para entrar en otro dispositivo hay que abrir el enlace original.
 4. La sala empieza en **Modo ensayo**. Los invitados pueden probar los controles de participación, las votaciones y los turnos. **Probar reloj** solo mueve los cronómetros del ensayo.
-5. En **Invitar → Solo ver → Crear enlace de invitado**, copia la URL y compártela con los espectadores. Quienes la abran seguirán la diapositiva y los resultados que muestre el moderador. Pueden ver los perfiles, mostrar u ocultar los cursores de los demás, usar la pantalla completa y abrir YouTube. El servidor impide que voten, pidan turno, envíen su cursor o editen perfiles. Los espectadores quedan fuera de la lista de participantes.
+5. En **Invitar → Visitantes → Crear enlace de visitante**, copia la URL para compartirla. Los visitantes pueden seguir la diapositiva, votar en la Tier List y responder las preguntas rápidas. El voto se guarda por navegador mediante una cookie y se recupera al recargar. Se necesitan cookies habilitadas. El recuento de visitantes se mantiene aparte del de las personas invitadas a la sala.
 6. En **Pantalla limpia → Crear enlace de captura**, copia la URL completa para OBS o Flive. Es un enlace privado de solo lectura. La pantalla no cuenta como participante.
 7. El lápiz junto a **Ver en YouTube** permite cambiar el [directo del canal](https://www.youtube.com/@ElFrontend/live) por el enlace del evento. La portada y la sala muestran este enlace. Se conserva al empezar y al reiniciar el encuentro.
 8. Cuando llegue el momento, pulsa **Empezar encuentro** y confirma **Empezar en directo**. Los participantes siguen conectados, se vuelve a la portada y se inicia el reloj. Se borran los tiempos, votos, posiciones, preguntas y turnos del ensayo. Se conservan las invitaciones, avatares y nombres de los modelos.
@@ -83,6 +83,7 @@ Luis Díaz,luis@example.com
 - **Cursores** activa o desactiva los cursores en ese dispositivo. **Elegir** y **Al azar** dan prioridad a las manos levantadas. Se puede indicar un nombre para un invitado externo.
 - En la Tier List, selecciona un modelo para votar. Haz clic en un nivel o arrastra la ficha para clasificarlo. Renombrar o retirar un modelo elimina sus votos.
 - En **Rápidas → Iniciar ronda**, cada persona puede votar y corregir su respuesta durante 10 segundos. El servidor controla los plazos de las seis preguntas. Este minuto es independiente del reloj principal. Durante la ronda se bloquea el cambio de diapositiva. Al terminar, moderación elige el resultado que se ve en pantalla y cada invitado puede consultar el desglose de las seis preguntas. **Repetir ronda** sustituye los votos de esa ronda tras confirmación.
+- **Resultados de visitantes** en el panel de moderación muestra los votos por modelo y nivel de cada Tier List, además del desglose por respuesta de la ronda una vez terminada. Cada visitante ve el recuento de su grupo en sus controles de votación.
 - **Reiniciar encuentro** borra los datos de la sesión y conserva el modo actual, las invitaciones y los nombres de los modelos.
 
 ## Patrocinadores

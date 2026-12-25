@@ -1,7 +1,10 @@
 import { pollPath, pollRequest, SchedulePoll } from './schedule-poll.js'
 import { createRequestHandler } from 'react-router'
 import { DurableObject } from 'cloudflare:workers'
-import { biography, moderator, restore, transition, snapshot, questionAt, roundDuration } from './state.js'
+import {
+  biography, moderator, restore, transition, snapshot, questionAt, roundDuration,
+  voterId, voteField, visitorResults,
+} from './state.js'
 import { sponsors } from './brands/index.js'
 import { Raffles } from './raffles.js'
 import { RaffleAccess } from './raffle-access.js'
@@ -13,6 +16,7 @@ import { participantChatPath, spectatorChatPath } from './chat.js'
 import { clientNetwork, hostNetworkAllowed, HostAttempts, PendingJoins } from './socket-access.js'
 import { liveCommand, parsePacket, validJoin } from './live-protocol.js'
 import { raffleCsrfToken, validRaffleCsrf } from './raffle-csrf.js'
+import { issueVisitorCookie, visitorId } from './visitor-cookie.js'
 
 export { ChatRoom } from './chat-room.js'
 
@@ -73,6 +77,7 @@ function route(request, env, url) {
     return handleRequest(request, {
       adminAllowed: hostNetworkAllowed(request, env),
       publicRaffle: () => env.EVENT.getByName('encuentro-2026').publicRaffle().catch(() => null),
+      issueVisitorCookie: (request) => issueVisitorCookie(request, env.HOST_KEY),
     })
   if (
     request.method !== 'GET' ||
@@ -197,10 +202,12 @@ export class EventRoom extends DurableObject {
       )
     }
     const network = clientNetwork(request)
+    const browserId = await visitorId(request, this.env.HOST_KEY)
     if (this.sessions.size >= 100 || !this.pending.hasRoom(network))
       return new Response('Room full', { status: 503 })
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server)
+    if (browserId) server.serializeAttachment({ visitorId: browserId })
     this.pending.track(server, network, hostNetworkAllowed(request, this.env))
     return new Response(null, { status: 101, webSocket: client })
   }
@@ -284,15 +291,25 @@ export class EventRoom extends DurableObject {
       if (person.id === id) this.update(peer, { ...person, bio })
   }
 
-  broadcast(onlyId) {
-    const { ballots, answers } = this.state
-    const packet = snapshot(this.state, '', Date.now())
-    for (const [peer, other] of this.sessions) {
-      if (onlyId && other.id !== onlyId) continue
+  broadcast({ only, voter } = {}) {
+    const now = Date.now()
+    const state = this.state
+    let participantPacket, visitorPacket, overview
+    const peers = only ? [[only, this.sessions.get(only)]] : this.sessions
+    for (const [peer, user] of peers) {
+      const id = voterId(user)
+      if (voter && (user.spectator !== voter.spectator || id !== voterId(voter))) continue
+      const packet = user.spectator
+        ? (visitorPacket ??= snapshot(state, '', now, true))
+        : (participantPacket ??= snapshot(state, '', now))
+      if (user.host)
+        overview ??= visitorResults(state, visitorPacket ??= snapshot(state, '', now, true))
       deliver(peer, {
         ...packet,
-        mine: ballots[other.id] || [],
-        picks: answers[other.id] || [],
+        mine: state[voteField('vote', user.spectator)][id] || [],
+        picks: state[voteField('answer', user.spectator)][id] || [],
+        ...(user.host && { visitorResults: overview }),
+        ...(user.spectator && { canVote: !!id }),
       })
     }
   }
@@ -338,6 +355,7 @@ export class EventRoom extends DurableObject {
       hand: false,
       screen: !!ticket?.screen,
       spectator: !!ticket?.spectator,
+      visitorId: ticket?.spectator ? ws.deserializeAttachment()?.visitorId : undefined,
       name: host ? moderator.name : ticket.name,
       avatar: host ? moderator.avatar : ticket.avatar,
     }
@@ -350,7 +368,7 @@ export class EventRoom extends DurableObject {
     }
     this.update(ws, user)
     deliver(ws, { type: 'welcome', host, tag: user.tag, name: user.name, avatar: user.avatar })
-    deliver(ws, snapshot(this.state, user.id, Date.now()))
+    this.broadcast({ only: ws })
     this.publishRaffle(ws)
     if (host || this.state.sponsorsVisible) deliver(ws, { type: 'sponsors', brands: sponsors })
     if (!user.screen) this.presence({ only: user.spectator ? ws : undefined })
@@ -488,10 +506,12 @@ export class EventRoom extends DurableObject {
     }
     const quick = msg.type === 'answer'
     if (msg.type === 'vote' || quick) {
-      if (!quick && (!user.name || now - budget.vote < 200)) return
+      const id = voterId(user)
+      if (!id) return deliver(ws, { type: 'error', text: 'Habilita las cookies y recarga para votar.' })
+      if (!quick && now - budget.vote < 200) return
       budget.vote = now
-      const votes = quick ? this.state.answers : this.state.ballots
-      if (!votes[user.id] && Object.keys(votes).length >= 500)
+      const votes = this.state[voteField(msg.type, user.spectator)]
+      if (!votes[id] && Object.keys(votes).length >= 500)
         return deliver(ws, { type: 'error', text: 'Se alcanzó el límite de votos.' })
     }
     if (msg.type === 'speaker' && user.host) {
@@ -515,8 +535,7 @@ export class EventRoom extends DurableObject {
             : 'El contenido cambió en otra sesión. Revisa la versión actual.',
         })
       }
-      if (user.host || msg.type === 'vote' || quick)
-        deliver(ws, snapshot(this.state, user.id, now))
+      if (user.host || msg.type === 'vote' || quick) this.broadcast({ only: ws })
       return
     }
     const { storage } = this.ctx
@@ -545,7 +564,7 @@ export class EventRoom extends DurableObject {
           this.update(peer, { ...other, hand: false })
       this.presence()
     }
-    this.broadcast(quick ? user.id : undefined)
+    this.broadcast(quick ? { voter: user } : undefined)
     if (msg.type === 'content') deliver(ws, { type: 'contentResult', id: msg.id })
   }
 

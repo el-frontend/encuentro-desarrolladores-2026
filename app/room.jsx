@@ -24,7 +24,7 @@ function Header({
         <div className="brand">ElFrontend</div>
         <div className="divider hideSmall" />
         <b className="hideSmall" id="mode">
-          {host ? 'Sala de control' : spectator ? 'Invitado · Solo lectura' : 'Encuentro 2026'}
+          {host ? 'Sala de control' : spectator ? 'Visitante' : 'Encuentro 2026'}
         </b>
         <span id="status" className={'status' + (state.running ? ' running' : '')}>
           {state.running ? 'En curso' : state.blocks.some(Boolean) ? 'En pausa' : 'En espera'}

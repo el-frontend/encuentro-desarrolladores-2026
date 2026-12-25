@@ -6,7 +6,7 @@ const total = (counts) => counts.reduce((sum, count) => sum + count, 0)
 const letter = (index) => String.fromCharCode(65 + index)
 const countLabel = (n) => n + (n === 1 ? ' voto' : ' votos')
 
-function Breakdown({ options, counts }) {
+export function Breakdown({ options, counts }) {
   const sum = total(counts)
   const high = Math.max(...counts)
   return (
@@ -92,12 +92,12 @@ export function QuickStage({ room: { state, round, results } }) {
 }
 
 export function QuickPanel({ room, open }) {
-  const { host, state, send, command, status, results, round, picks } = room
+  const { host, state, send, command, status, results, round, picks, spectator, canVote } = room
   const questions = roundContent(state)
   if (results)
     return (
       <section className="panel quickPanel">
-        <h2>Resultados de la ronda</h2>
+        <h2>{spectator ? 'Resultados de visitantes' : 'Resultados de la ronda'}</h2>
         <p className="note">
           {host
             ? 'Elige qué pregunta mostrar en pantalla.'
@@ -140,7 +140,7 @@ export function QuickPanel({ room, open }) {
         <h2>Preguntas rápidas</h2>
         <p className="note">
           Elige una respuesta por pregunta. Cada {questionMs / 1000} segundos pasamos a la
-          siguiente. Al final verás los votos de la sala.
+            siguiente. Al final verás los votos {spectator ? 'de visitantes' : 'de la sala'}.
         </p>
         {host ? (
           <>
@@ -183,7 +183,7 @@ export function QuickPanel({ room, open }) {
             key={text}
             data-answer={choice}
             aria-pressed={selected === choice}
-            disabled={!!status}
+            disabled={!!status || canVote === false}
             onClick={() => send('answer', { index, choice, start: state.roundStart })}
           >
             <span>{letter(choice)}</span>
@@ -192,7 +192,9 @@ export function QuickPanel({ room, open }) {
         ))}
       </div>
       <div className="note" role="status">
-        {selected == null
+        {canVote === false
+          ? 'Habilita las cookies y recarga para votar.'
+          : selected == null
           ? 'Elige una opción para votar.'
           : 'Voto guardado. Puedes cambiarlo mientras quede tiempo.'}
       </div>

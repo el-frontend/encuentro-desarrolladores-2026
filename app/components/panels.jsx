@@ -181,13 +181,19 @@ function Timers({ room, open }) {
               {fmt(elapsed)} / {fmt(budget)}
             </span>
           </div>
+          {host && (
+            <button className="ghost visitorResultsButton" onClick={() => open('visitorResults')}>
+              <Icon name="chart" />
+              Resultados de visitantes
+            </button>
+          )}
         </section>
       )}
     </>
   )
 }
 
-function Votes({ room: { state, tally, mine, host, command } }) {
+function Votes({ room: { state, tally, mine, host, command, spectator, status, canVote } }) {
   const index = state.selected
   const count = tally[index].reduce((a, b) => a + b, 0)
   function vote(rank) {
@@ -197,6 +203,7 @@ function Votes({ room: { state, tally, mine, host, command } }) {
     <div id="votes">
       <p>
         <b>{state.models[index]}</b> · {count} {count === 1 ? 'voto' : 'votos'}
+        {spectator && ' de visitantes'}
       </p>
       <div className="options">
         {tally[index].map((value, rank) => (
@@ -205,6 +212,7 @@ function Votes({ room: { state, tally, mine, host, command } }) {
             data-vote={rank}
             style={{ '--rank': colors[rank] }}
             aria-pressed={mine[index] === rank}
+            disabled={!!status || canVote === false}
             onClick={() => vote(rank)}
           >
             {grades[rank]}
@@ -213,7 +221,9 @@ function Votes({ room: { state, tally, mine, host, command } }) {
         ))}
       </div>
       <small className="note">
-        {host
+        {canVote === false
+          ? 'Habilita las cookies y recarga para votar.'
+          : host
           ? 'Elige el nivel definitivo en el tablero según la votación.'
           : 'Puedes cambiar tu voto mientras el modelo esté activo.'}
       </small>
@@ -224,7 +234,7 @@ function Votes({ room: { state, tally, mine, host, command } }) {
 function Questions({ room, open }) {
   const { host, state, command } = room
   const { index, models, ranks, selected } = state
-  if (slides[index][6])
+  if (slides[index][6] && !room.spectator)
     return (
       <section className="panel">
         <h2>{slides[index][1]}</h2>
@@ -355,7 +365,7 @@ export function Panels({ room, open }) {
           )}
         </section>
       )}
-      {!room.raffle && !spectator && <Questions room={room} open={open} />}
+      {!room.raffle && <Questions room={room} open={open} />}
       {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
       <Participants room={room} open={open} />
     </aside>

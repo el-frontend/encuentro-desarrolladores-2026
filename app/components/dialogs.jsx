@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, initials } from './shared'
 import { BioField, CreateLink } from './access'
 import { TourPlayer } from './tour'
+import { VisitorResults } from './visitor-results'
 
 const titles = {
   raffles: 'Sorteos',
+  visitorResults: 'Resultados de visitantes',
   tour: '¿Cómo funciona la sala?',
   profile: 'Mi biografía',
   auth: 'Acceso de moderación',
@@ -121,7 +123,7 @@ export function Dialog({ kind, close, room }) {
   return (
     <dialog
       id="modal"
-      className={kind === 'tour' ? 'tourDialog' : undefined}
+      className={kind === 'tour' ? 'tourDialog' : kind === 'visitorResults' ? 'visitorResultsDialog' : undefined}
       aria-labelledby="modalTitle"
       ref={ref}
       onCancel={(e) => (room.link?.pending ? e.preventDefault() : close())}
@@ -141,6 +143,8 @@ export function Dialog({ kind, close, room }) {
       <div id="dialogBody">
         {kind === 'raffles' ? (
           <RaffleManager room={room} close={close} />
+        ) : kind === 'visitorResults' && room.host ? (
+          <VisitorResults room={room} />
         ) : kind === 'tour' ? (
           <TourPlayer autoPlay />
         ) : kind === 'invite' || kind === 'screenLink' ? (

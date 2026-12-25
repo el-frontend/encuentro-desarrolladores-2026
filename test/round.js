@@ -37,7 +37,8 @@ try {
       .locator('.quickBoard h1')
       .filter({ hasText: await guest.locator('.quickBoard h1').innerText() })
       .waitFor({ timeout: 2200 })
-    assert.equal(await spectator.locator('[data-answer],.quickPanel').count(), 0)
+    await spectator.click(active + ' [data-answer="0"]')
+    await spectator.locator('[data-answer="0"][aria-pressed="true"]').waitFor()
     await guest.click(active + ' [data-answer="0"]')
     await guest.locator('[data-answer="0"][aria-pressed="true"]').waitFor()
     await host.click(active + ' [data-answer="1"]')
@@ -58,11 +59,11 @@ try {
   assert.deepEqual(await guest.locator('summary.review b').allTextContents(), Array(6).fill('2'))
   await host.locator('button.review').nth(1).click()
   await screen.locator('.score').nth(7).waitFor()
-  await spectator.locator('.score').nth(7).waitFor()
-  assert.deepEqual(
-    await spectator.locator('.score b').allTextContents(),
-    await screen.locator('.score b').allTextContents(),
-  )
+  await spectator.locator('.quickBoard .score').nth(7).waitFor()
+  assert.deepEqual(await spectator.locator('summary.review b').allTextContents(), Array(6).fill('1'))
+  assert.deepEqual(await spectator.locator('.quickBoard .score b').allTextContents(), [
+    '1', '0', '0', '0', '0', '0', '0', '0',
+  ])
   assert.deepEqual(await screen.locator('.score b').allTextContents(), [
     '0',
     '2',
@@ -74,6 +75,13 @@ try {
     '0',
   ])
   await guest.locator('summary.review').nth(1).click()
+  await host.getByRole('button', { name: 'Resultados de visitantes' }).click()
+  const overview = host.getByRole('dialog')
+  await overview.locator('summary.review').nth(1).click()
+  assert.deepEqual(await overview.locator('details[open] .score b').allTextContents(), [
+    '1', '0', '0', '0', '0', '0', '0', '0',
+  ])
+  await overview.getByRole('button', { name: 'Cerrar' }).click()
   await shot(screen, 'results')
   await shot(guest, 'mobile-results')
   await host.click('.replay')

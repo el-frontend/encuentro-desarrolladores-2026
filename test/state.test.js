@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeTier, initial, transition, snapshot, biography, restore, questionsFor } from '../src/state.js'
+import {
+  activeTier, initial, transition, snapshot, biography, restore, questionsFor, visitorResults,
+} from '../src/state.js'
 import { slides, slideOrder, orderFor, durationFor } from '../src/agenda.js'
 const host = { id: 'host', host: true }
 const guest = { id: 'guest', host: false }
@@ -151,19 +153,65 @@ test('Only the host can publish a YouTube URL and the link survives resets and g
   assert.equal(apply(changed, 'reset').youtube, url)
   assert.equal(apply(changed, 'goLive').youtube, url)
 })
-test('Read-only views cannot vote in the tier list or quick round', () => {
+test('Visitor ballots stay separate, follow model edits, and appear in the moderator totals', () => {
+  const visitor = { id: 'shared-link', spectator: true, visitorId: 'browser-a' }
+  const otherVisitor = { ...visitor, visitorId: 'browser-b' }
+  const legacy = initial()
+  delete legacy.visitorBallots
+  delete legacy.visitorAnswers
+  let tier = apply(restore(legacy), 'slide', { index: 5 })
+  tier = apply(tier, 'vote', { index: 0, rank: 1 }, 0, guest)
+  tier = apply(tier, 'vote', { index: 0, rank: 2 }, 0, visitor)
+  tier = apply(tier, 'vote', { index: 0, rank: 2 }, 0, otherVisitor)
+  const [first, second] = tier.models
+  tier = apply(tier, 'models', { names: [second, first] })
+  const visitorView = snapshot(tier, visitor.visitorId, 0, true)
+  assert.deepEqual(visitorView.mine, [null, 2])
+  assert.deepEqual(visitorView.tally[1], [0, 0, 2, 0, 0])
+  assert.deepEqual(snapshot(tier, guest.id, 0).tally[1], [0, 1, 0, 0, 0])
+  assert.ok(!('visitorBallots' in visitorView.state))
+
+  const principal = activeTier(tier)
+  const alternate = {
+    id: '8f1e40f6-8445-4114-92b3-7e32b4643704',
+    title: 'Alternativa', description: '', models: ['Otro'],
+  }
+  tier = apply(tier, 'content', {
+    section: 'tierLists', value: [principal, alternate], contentRevision: tier.contentRevision,
+  })
+  tier = apply(tier, 'tierList', { listId: alternate.id })
+  const restored = restore(tier)
+  assert.deepEqual(
+    visitorResults(restored, snapshot(restored, '', 0, true)).tiers[principal.id][1],
+    [0, 0, 2, 0, 0],
+  )
+  assert.deepEqual(apply(restored, 'reset').visitorBallots, {})
+})
+
+test('Only the visitor with a voting cookie can vote from a viewing link', () => {
   const tier = apply(initial(), 'slide', { index: 5 })
-  const round = apply(apply(tier, 'slide', { index: 6 }), 'startRound')
+  const round = apply(apply(tier, 'slide', { index: 6 }), 'startRound', {}, 100)
   for (const actor of [
     { id: 'watcher', spectator: true },
     { id: 'obs', screen: true },
   ]) {
     assert.equal(apply(tier, 'vote', { index: 0, rank: 2 }, 0, actor), undefined)
     assert.equal(
-      apply(round, 'answer', { index: 0, choice: 1, start: round.roundStart }, 1, actor),
+      apply(round, 'answer', { index: 0, choice: 1, start: round.roundStart }, 101, actor),
       undefined,
     )
   }
+  const visitor = { id: 'watcher', spectator: true, visitorId: 'browser' }
+  const ballot = { index: 0, start: round.roundStart }
+  const answered = apply(round, 'answer', { ...ballot, choice: 1 }, 110, visitor)
+  const revised = apply(answered, 'answer', { ...ballot, choice: 2 }, 120, visitor)
+  const finished = 60_100
+  assert.equal(snapshot(revised, visitor.visitorId, 130, true).results, null)
+  assert.deepEqual(snapshot(revised, visitor.visitorId, finished, true).picks, [2])
+  assert.deepEqual(snapshot(revised, '', finished, true).results[0], [0, 0, 1])
+  assert.deepEqual(snapshot(revised, guest.id, finished).results[0], [0, 0, 0])
+  assert.ok(!('visitorAnswers' in snapshot(revised, visitor.visitorId, 130, true).state))
+  assert.deepEqual(apply(revised, 'startRound', {}, finished).visitorAnswers, {})
 })
 
 test('Bios allow plain text and emoji, remove control characters and enforce the limit', () => {
