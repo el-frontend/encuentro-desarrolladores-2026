@@ -6,8 +6,19 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "encuentro.elfrontend.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "encuentro.elfrontend.com", "custom_domain": true },
+    { "pattern": "www.encuentro.elfrontend.com", "custom_domain": true }
+  ],
   "r2_buckets": [{ "binding": "TOUR", "bucket_name": "elfrontend-encuentro-2026" }],
-  "durable_objects": { "bindings": [{ "name": "EVENT", "class_name": "EventRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EventRoom"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "EVENT", "class_name": "EventRoom" },
+      { "name": "CHAT", "class_name": "ChatRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["EventRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] }
+  ],
 }

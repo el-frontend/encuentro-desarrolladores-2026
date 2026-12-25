@@ -1,0 +1,139 @@
+.officialPage {
+  min-height: 100svh;
+  background: #131214;
+}
+.officialPage header {
+  padding-inline: max(4vw, calc((100% - 1180px) / 2));
+}
+.officialPage .brand {
+  color: var(--paper);
+  text-decoration: none;
+}
+.officialPage a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 4px;
+}
+.officialMain {
+  display: block;
+  width: min(92%, 1180px);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 48px) 0 55px;
+}
+.officialHero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 25px;
+  min-height: 300px;
+  border: 1px solid #6f4a37;
+  padding: clamp(22px, 4.5vw, 58px);
+  background:
+    linear-gradient(90deg, #151213 8%, #151213e8 35%, #15121370),
+    linear-gradient(0deg, #161315d0, transparent 80%),
+    var(--havana) center 64% / cover;
+}
+.officialHero p {
+  margin: 0;
+  color: #ffd4b8;
+  font-size: clamp(14px, 2vw, 19px);
+}
+.officialHero h1 {
+  margin: 9px 0 12px;
+  font: clamp(46px, 8.5vw, 100px)/0.95 Display, sans-serif;
+  color: var(--paper);
+}
+.officialHero > div:first-child time {
+  color: #ffbf99;
+  font-size: clamp(15px, 2vw, 19px);
+  font-weight: 700;
+}
+.officialStart {
+  display: grid;
+  gap: 7px;
+  padding: 13px 18px 16px;
+  border-left: 4px solid var(--orange);
+  background: #151213e8;
+}
+.officialStart span,
+.countryTime h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.officialStart time {
+  color: var(--paper);
+  font: clamp(39px, 5.3vw, 70px)/1 Display, sans-serif;
+  white-space: nowrap;
+}
+.officialFlag {
+  display: block;
+  width: 36px;
+  height: 24px;
+  object-fit: contain;
+  flex: none;
+}
+.worldTimes h2 {
+  margin: clamp(27px, 4vw, 44px) 0 16px;
+  color: var(--paper);
+  font: clamp(29px, 4vw, 48px)/1 Display, sans-serif;
+}
+.worldTimeGroups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 36px);
+}
+.worldTimeGroup h3 {
+  margin: 0;
+  padding: 11px 0;
+  border-block: 1px solid #684936;
+  color: #ffc6a2;
+  font-size: 15px;
+}
+.worldTimeGroup ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.countryTime {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.countryTime h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.countryTime dl {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 0 46px;
+}
+.countryTime dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+.countryTime dt {
+  color: #cbc4c1;
+}
+.countryTime dd {
+  margin: 0;
+  font: 14px Mono, monospace;
+  color: var(--paper);
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .worldTimeGroups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .officialHero {
+    min-height: 0;
+    background-position: center, center, 61% 50%;
+  }
+  .worldTimeGroups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

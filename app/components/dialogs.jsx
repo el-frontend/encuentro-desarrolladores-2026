@@ -1,3 +1,5 @@
+import { RaffleManager } from './raffle-controls'
+import { participantNameLimit } from '../../src/state'
 import { youtubeLink } from '../../src/youtube'
 import { Avatar } from './avatar'
 import { useEffect, useRef, useState } from 'react'
@@ -6,12 +8,12 @@ import { BioField, CreateLink } from './access'
 import { TourPlayer } from './tour'
 
 const titles = {
+  raffles: 'Sorteos',
   tour: '¿Cómo funciona la sala?',
   profile: 'Mi biografía',
   auth: 'Acceso de moderación',
   youtube: 'Directo en YouTube',
   speaker: 'Dar la palabra',
-  models: 'Modelos de IA',
   reset: 'Reiniciar encuentro',
   replay: 'Repetir ronda',
   invite: 'Invitar al encuentro',
@@ -39,7 +41,7 @@ function People({ roster, speak }) {
             id="search"
             placeholder="Buscar o escribir un nombre"
             aria-label="Nombre"
-            maxLength={24}
+            maxLength={participantNameLimit}
             autoComplete="off"
             required
             value={query}
@@ -104,19 +106,6 @@ export function Dialog({ kind, close, room }) {
       case 'auth':
         room.authenticate(values.get('key'))
         break
-      case 'models': {
-        const names = [
-          ...new Set(
-            values
-              .getAll('model')
-              .map((value) => value.trim())
-              .filter(Boolean),
-          ),
-        ]
-        if (!names.length) return
-        room.command('models', { names })
-        break
-      }
       case 'reset':
         room.command('reset')
         break
@@ -150,7 +139,9 @@ export function Dialog({ kind, close, room }) {
         </button>
       </div>
       <div id="dialogBody">
-        {kind === 'tour' ? (
+        {kind === 'raffles' ? (
+          <RaffleManager room={room} close={close} />
+        ) : kind === 'tour' ? (
           <TourPlayer autoPlay />
         ) : kind === 'invite' || kind === 'screenLink' ? (
           <CreateLink room={room} screen={kind === 'screenLink'} close={close} />
@@ -159,13 +150,11 @@ export function Dialog({ kind, close, room }) {
         ) : (
           <form
             id={
-              kind === 'models'
-                ? 'edit'
-                : kind === 'reset'
-                  ? 'resetForm'
-                  : kind === 'goLive'
-                    ? 'liveForm'
-                    : kind
+              kind === 'reset'
+                ? 'resetForm'
+                : kind === 'goLive'
+                  ? 'liveForm'
+                  : kind
             }
             onSubmit={submit}
           >
@@ -189,7 +178,9 @@ export function Dialog({ kind, close, room }) {
                   defaultValue={room.state.youtube}
                   onInput={(e) => e.currentTarget.setCustomValidity('')}
                 />
-                <small>Se mostrará en la portada y en la sala para todos los asistentes.</small>
+                <small>
+                  Se mostrará en la portada y en la sala para todos los asistentes.
+                </small>
                 <button className="primary">Guardar enlace</button>
               </>
             )}
@@ -206,28 +197,13 @@ export function Dialog({ kind, close, room }) {
                 <button className="primary">Abrir sala de control</button>
               </>
             )}
-            {kind === 'models' && (
-              <>
-                <p>Hasta seis modelos. Mantén los nombres para conservar sus niveles y votos.</p>
-                {Array.from({ length: 6 }, (_, i) => (
-                  <input
-                    key={i}
-                    name="model"
-                    placeholder={'Modelo ' + (i + 1)}
-                    aria-label={'Modelo ' + (i + 1)}
-                    maxLength={22}
-                    defaultValue={room.state.models[i] || ''}
-                  />
-                ))}
-                <button className="primary">Guardar modelos</button>
-              </>
-            )}
             {kind === 'goLive' && (
               <>
                 <p>
                   Terminará el ensayo para todos. Se borrarán los tiempos, votos y turnos de
-                  prueba. Se conservarán las invitaciones, las personas conectadas y los nombres
-                  de los modelos.
+                  prueba. Los sorteos de ensayo volverán a borradores sin ganadores. Se
+                  conservarán las inscripciones a los sorteos, las invitaciones, las personas
+                  conectadas y el contenido editado.
                 </p>
                 <button className="primary">Empezar en directo</button>
               </>
@@ -241,8 +217,8 @@ export function Dialog({ kind, close, room }) {
             {kind === 'reset' && (
               <>
                 <p>
-                  Esto pondrá a cero los tiempos, turnos, preguntas, votos y clasificación de toda
-                  la sala. Se conservarán los nombres de los modelos.
+                  Esto reiniciará los tiempos, los turnos, los votos y la clasificación de
+                  toda la sala. Los modelos y las preguntas del editor se conservarán.
                 </p>
                 <button id="confirm" className="primary">
                   Reiniciar para todos

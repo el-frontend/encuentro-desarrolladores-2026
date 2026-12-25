@@ -1,20 +1,29 @@
 @font-face {
   font-family: Space;
-  src: url(/fonts/SpaceGrotesk_400Regular.ttf);
+  src: url(/fonts/SpaceGrotesk_400Regular.woff2) format('woff2');
+  font-display: optional;
   font-weight: 400;
 }
 @font-face {
   font-family: Space;
-  src: url(/fonts/SpaceGrotesk_700Bold.ttf);
+  src: url(/fonts/SpaceGrotesk_700Bold.woff2) format('woff2');
+  font-display: optional;
   font-weight: 700;
 }
 @font-face {
   font-family: Display;
-  src: url(/fonts/BarlowCondensed_700Bold.ttf);
+  src: url(/fonts/BarlowCondensed_700Bold.woff2) format('woff2');
+  font-display: optional;
+}
+@font-face {
+  font-family: 'Display fallback';
+  src: local('Arial Bold'), local('Roboto Bold'), local('Liberation Sans Bold'), local('Noto Sans Bold');
+  size-adjust: 76%;
 }
 @font-face {
   font-family: Mono;
-  src: url(/fonts/DMMono_400Regular.ttf);
+  src: url(/fonts/DMMono_400Regular.woff2) format('woff2');
+  font-display: optional;
 }
 :root {
   color-scheme: dark;
@@ -27,6 +36,7 @@
   --tier: url(/art/tier.webp);
   --learn: url(/art/learn.webp);
   --mark: url(/art/logo.svg);
+  --display-font: Display, 'Display fallback', sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -361,6 +371,10 @@ strong.accent,
   letter-spacing: -0.21cqw;
   margin: 0;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.topic h1.longQuestion {
+  font-size: 3.55cqw;
 }
 nav {
   margin: 15px 0 20px;
@@ -671,7 +685,7 @@ form {
 }
 .board {
   position: absolute;
-  inset: 17% 5.2% 13%;
+  inset: 17% 5.2% 16%;
   display: flex;
   flex-direction: column;
   gap: 0.45cqw;
@@ -679,7 +693,17 @@ form {
 .tierTitle {
   font: 4cqw/0.98 Display;
   text-transform: uppercase;
-  margin-bottom: 0.6cqw;
+  margin: 0 0 0.6cqw;
+  overflow-wrap: anywhere;
+}
+.tierTitle.longTierTitle {
+  font-size: 3.35cqw;
+}
+.tierDescription {
+  margin: 0 0 0.85cqw;
+  font: 1.65cqw/1.15 Space;
+  color: var(--paper);
+  overflow-wrap: anywhere;
 }
 .rank {
   display: flex;
@@ -718,6 +742,12 @@ form {
   flex: 0 1 auto;
   max-width: 27%;
   overflow-wrap: anywhere;
+}
+.slots:has(button:nth-child(9)) button {
+  flex: 1 1 0;
+  max-width: none;
+  font-size: 1.1cqw;
+  padding-inline: 0.38cqw;
 }
 .slots button.chosen {
   background: var(--paper);
@@ -1123,16 +1153,21 @@ kbd {
   font: bold 4.5cqw/1.05 Space;
   letter-spacing: -0.17cqw;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.quickBoard h1.longQuestion {
+  font-size: 3.35cqw;
 }
 .quickBoard.final h1 {
   max-width: 100%;
 }
 .quickLabels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1.2cqw;
   width: 66%;
   font: bold 2.45cqw Space;
+  overflow-wrap: anywhere;
 }
 .quickLabels b {
   font: 2cqw Mono;
@@ -1306,6 +1341,11 @@ details[open] summary.review::before {
   margin: 0 auto;
   padding: 44px 7%;
 }
+@media (min-width: 801px) {
+  .publicLobby main {
+    min-height: min(800px, calc(100svh - 222px));
+  }
+}
 .lobby main::before {
   content: '';
   position: absolute;
@@ -1321,12 +1361,28 @@ details[open] summary.review::before {
 }
 .lobbyDate {
   color: #ffa370;
-  font: clamp(14px, 1.3vw, 19px) Mono;
+  font: clamp(14px, 1.3vw, 19px) Mono, monospace;
+}
+.lobbyDate:has(.officialScheduleLink) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+.officialScheduleLink {
+  color: #ffc6a2;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+.officialScheduleLink:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
 }
 .lobby h1 {
   margin: 18px 0 32px;
   text-transform: uppercase;
-  font: clamp(60px, 7.3vw, 120px)/0.91 Display;
+  font: clamp(60px, 7.3vw, 120px)/0.91 var(--display-font);
+  overflow-wrap: anywhere;
   letter-spacing: -0.025em;
   color: var(--paper);
   text-shadow: 0 2px 12px #10101299;
@@ -2013,5 +2069,367 @@ summary.profileRow > svg:last-child {
   }
   .tourActions button {
     padding: 0 7px;
+  }
+}
+
+/* Sorteos del encuentro. */
+.lobbyGiveaways {
+  margin-bottom: 20px;
+}
+.prizesLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #ffb183;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+.prizesLink:hover {
+  color: var(--paper);
+}
+.prizesLink:focus-visible {
+  outline: 2px solid #ffac7b;
+  outline-offset: 4px;
+}
+.lobbyRaffle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 550px);
+  padding: 18px;
+  border: 1px solid #9b542d;
+  border-radius: 14px;
+  background: #251c18;
+  color: var(--paper);
+  text-decoration: none;
+}
+.lobbyRaffle::before {
+  content: '';
+  width: 44px;
+  height: 29px;
+  background:
+    linear-gradient(90deg, transparent 69%, #512408 69% 72%, transparent 72%), var(--orange);
+  mask:
+    radial-gradient(circle at 0 50%, transparent 4px, #000 5px),
+    radial-gradient(circle at 100% 50%, transparent 4px, #000 5px);
+  mask-composite: intersect;
+  transform: rotate(-12deg);
+  border-radius: 4px;
+}
+.raffleSummary {
+  display: grid;
+  gap: 5px;
+  color: #ffab78;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.raffleSummary strong {
+  font-size: 21px;
+  line-height: 1.15;
+  color: var(--paper);
+}
+.raffleSummary .raffleCount {
+  font-size: 13px;
+}
+.raffleAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-weight: 700;
+  background: var(--orange);
+  color: #16110d;
+}
+.lobbyRaffle:hover,
+.lobbyRaffle:focus-visible {
+  border-color: var(--orange);
+  background: #35231b;
+}
+@media (max-width: 600px) {
+  .lobbyRaffle {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .raffleAction {
+    grid-column: 1 / -1;
+  }
+}
+#raffles,
+.rafflePanel a,
+.shareRaffle a {
+  color: #ffb183;
+}
+.rafflePanel > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  min-height: 42px;
+}
+.raffleManager,
+.rafflePanel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.raffleManager .draft {
+  border-top: 1px solid #424247;
+  padding: 16px 0;
+}
+.draft small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.raffleManager form,
+.rafflePanel,
+.shareRaffle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.shareRaffle {
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+}
+.raffleManager .shareRaffle {
+  margin-bottom: 18px;
+  grid-template-columns: 1fr auto;
+}
+
+#raffleDescription {
+  resize: vertical;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  background: #121214;
+  border: 1px solid #454549;
+}
+.rafflePanel p {
+  margin: 0;
+  line-height: 1.5;
+  color: #ccc;
+}
+.raffleCount {
+  font: 15px Mono;
+  color: #8ae2c2;
+}
+#slide.raffleSlide {
+  background:
+    linear-gradient(90deg, #101012 25%, #101012c9 75%),
+    var(--havana) center / cover;
+}
+.raffleSlide .reel {
+  position: absolute;
+  width: 42%;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.raffleCopy {
+  position: absolute;
+  left: 5.2%;
+  width: 46%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #ff985d;
+  font-size: 2.2cqw;
+  font-weight: bold;
+}
+.raffleCopy h1 {
+  margin: 1.3cqw 0 2cqw;
+  font: 5.5cqw/1 Display;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--paper);
+}
+.raffleCopy h1.longPrize {
+  font-size: 3.9cqw;
+}
+.raffleManager summary,
+.rafflePanel summary {
+  cursor: pointer;
+  color: #ffb183;
+  margin: 6px 0;
+}
+.rafflePanel {
+  order: -3;
+}
+.raffleCopy .raffleCount {
+  font-size: 1.9cqw;
+}
+.raffleSlide .slideFoot {
+  text-transform: none;
+  font-size: 2cqw;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  width: 47%;
+}
+@media (max-width: 1250px) {
+  nav .btnLabel {
+    display: none;
+  }
+}
+@media (max-width: 630px) {
+  nav .flex {
+    gap: 4px;
+  }
+  .caption {
+    flex-wrap: wrap;
+  }
+  .raffleManager .shareRaffle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.poolControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+.poolControls > a {
+  color: var(--paper);
+}
+.poolControls .spread,
+.drawList .spread,
+.draft .flex {
+  flex-wrap: wrap;
+}
+.poolControls p {
+  margin: 0;
+}
+.poolControls .practiceNote {
+  color: #ffc396;
+  font-size: 14px;
+}
+.drawList {
+  min-width: 0;
+}
+.raffleManager [role='alert'],
+.drawAdmin [role='alert'] {
+  color: #ffa77a;
+}
+.drawList form {
+  margin: 16px 0;
+}
+.drawList .spread {
+  margin-bottom: 15px;
+}
+.drawList .draft .flex {
+  margin-top: 12px;
+}
+.raffleManager .shareRaffle {
+  margin-bottom: 0;
+}
+.raffleManager .draft details > div,
+.rafflePanel details > div {
+  padding: 4px 0;
+}
+.raffleManager small {
+  color: #c7c4c0;
+}
+.reel {
+  width: 100%;
+  position: relative;
+  container-type: inline-size;
+  color: var(--paper);
+  aspect-ratio: 5 / 4;
+}
+.reelWindow {
+  --row: 16cqw;
+  position: absolute;
+  overflow: hidden;
+  inset: 0;
+  mask-image: linear-gradient(transparent, #0006 18%, #000 40% 60%, #0006 82%, transparent);
+}
+.reelStrip {
+  transform: translateY(calc(-1 * var(--row) * var(--travel)));
+}
+.reelTicket {
+  display: grid;
+  place-items: center;
+  height: var(--row);
+  letter-spacing: -0.045em;
+}
+.reelTicket span {
+  font: 10cqw Display;
+  color: #ffab78;
+}
+.reelMarker {
+  position: absolute;
+  inset: 40% 1%;
+  border-block: 0.55cqw solid var(--orange);
+  background: #ff6b2117;
+}
+.reelMarker::before,
+.reelMarker::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 2cqw);
+  border: 2cqw solid transparent;
+  border-left: 3cqw solid var(--orange);
+}
+.reelMarker::after {
+  right: 0;
+  transform: rotate(180deg);
+}
+.stopped + .reelMarker {
+  border-color: #8ae2c2;
+  background: #8ae2c21f;
+}
+@keyframes rollTickets {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-1 * var(--row) * var(--travel)));
+  }
+}
+.rolling .reelStrip {
+  animation: rollTickets var(--duration) cubic-bezier(0.15, 0.04, 0.14, 1) var(--elapsed) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rolling .reelStrip {
+    animation: none;
+    transform: none;
+    opacity: 0.35;
+  }
+}
+.winList {
+  font: 16px/1.5 Mono;
+  color: var(--paper);
+  padding: 0;
+  margin: 10px 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.winList b {
+  font-weight: 400;
+  color: #8ae2c2;
+}
+.raffleCopy .winList {
+  font-size: 1.75cqw;
+  max-height: 11cqw;
+  overflow: hidden;
+  margin: 1cqw 0 0;
+}
+.raffleCopy li:nth-last-child(n + 5) {
+  display: none;
+}
+.raffleCopy h1.longPrize {
+  font-size: 3.6cqw;
+}
+@media (max-width: 1250px) {
+  #strip {
+    grid-template-columns: repeat(var(--slides), minmax(72px, 1fr));
+    overflow-x: auto;
+    padding: 5px;
   }
 }

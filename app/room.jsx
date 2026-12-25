@@ -1,13 +1,15 @@
 import { YouTube } from './components/youtube'
 import { TourButton } from './components/tour'
 import { useCallback, useEffect, useState } from 'react'
-import { slides } from '../src/agenda'
+import { slides, orderFor, durationFor } from '../src/agenda'
+import { activeTier, questionsFor } from '../src/state'
 import { useRoom } from './use-room'
 import { Icon, pad } from './components/shared'
 import { Stage, artwork } from './components/stage'
 import { Panels } from './components/panels'
 import { Dialog } from './components/dialogs'
 import { Lobby } from './components/access'
+import { ContentEditor, sectionForSlide } from './components/content-editor'
 
 function Header({
   room: { host, state, authenticate, setLink, spectator },
@@ -95,8 +97,13 @@ function Header({
   )
 }
 
-function Navigation({ room: { host, state, command, roster, count, round, send, status } }) {
+function Navigation({
+  room: { host, state, command, roster, count, round, send, status, raffle },
+  open,
+}) {
   const { index } = state
+  const slideOrder = orderFor(state)
+  const position = slideOrder.indexOf(index)
   const hands = roster.filter((p) => p.hand).length
   const go = (index) => command('slide', { index })
   return (
@@ -104,12 +111,21 @@ function Navigation({ room: { host, state, command, roster, count, round, send, 
       <nav>
         <div className="caption" id="caption">
           <span>
-            <b>{pad(index + 1)}</b> / {pad(slides.length)}
+            <b>{pad(position + 1)}</b> / {pad(slideOrder.length)}
           </span>
-          {slides[index][1]}
+          {index === 5 ? activeTier(state).title : slides[index][1]}
         </div>
         {host && (
           <div className="flex">
+            <button
+              id="raffles"
+              aria-label="Sorteos"
+              title="Sorteos"
+              onClick={() => open('raffles')}
+            >
+              <Icon name="wheel" />
+              <span className="btnLabel">Sorteos</span>
+            </button>
             <button
               id="confetti"
               aria-label="Lanzar confeti"
@@ -124,8 +140,8 @@ function Navigation({ room: { host, state, command, roster, count, round, send, 
               className="ghost"
               id="prev"
               aria-label="Anterior"
-              disabled={!index || !!round}
-              onClick={() => go(index - 1)}
+              disabled={!position || !!round || !!raffle}
+              onClick={() => go(slideOrder[position - 1])}
             >
               <Icon name="left" />
               <span className="btnLabel">Anterior</span>
@@ -133,8 +149,8 @@ function Navigation({ room: { host, state, command, roster, count, round, send, 
             <button
               id="next"
               aria-label="Siguiente"
-              disabled={index === slides.length - 1 || !!round}
-              onClick={() => go(index + 1)}
+              disabled={position === slideOrder.length - 1 || !!round || !!raffle}
+              onClick={() => go(slideOrder[position + 1])}
             >
               <span className="btnLabel">Siguiente</span>
               <Icon name="right" />
@@ -144,24 +160,28 @@ function Navigation({ room: { host, state, command, roster, count, round, send, 
       </nav>
       {host && (
         <>
-          <div id="strip" style={{ '--slides': slides.length }}>
-            {slides.map((slide, i) => (
+          <div id="strip" style={{ '--slides': slideOrder.length }}>
+            {slideOrder.map((i, pos) => (
               <button
                 key={i}
                 data-slide={i}
-                disabled={!!round}
-                title={slide[1] + ' · ' + slide[2] + ' min'}
+                disabled={!!round || !!raffle}
+                title={slides[i][1] + ' · ' + durationFor(state, i) + ' min'}
                 className={'thumbnail' + (index === i ? ' current' : '')}
                 onClick={() => go(i)}
               >
-                <div className="frame" style={artwork(slide)}>
-                  {pad(i + 1)}
+                <div className="frame" style={artwork(slides[i])}>
+                  {pad(pos + 1)}
                 </div>
-                <span className="thumbTitle">{slide[0]}</span>
+                <span className="thumbTitle">{slides[i][0]}</span>
               </button>
             ))}
           </div>
           <div className="help">
+            <button className="ghost contentLink" onClick={() => open('content')}>
+              <Icon name="edit" />
+              Gestionar contenido
+            </button>
             <small>
               <kbd>←</kbd> <kbd>→</kbd> Diapositiva　 <kbd>↑</kbd> <kbd>↓</kbd> Pregunta　{' '}
               <kbd>F</kbd> Presentar
@@ -176,21 +196,28 @@ function Navigation({ room: { host, state, command, roster, count, round, send, 
   )
 }
 
-export default function Room({ screen = false, spectator = false }) {
+export default function Room({ screen = false, spectator = false, publicRaffle }) {
   const room = useRoom(screen, spectator)
-  const { state, host, command, status, round, admitted } = room
+  const { state, host, command, status, round, admitted, raffle } = room
   const [cursors, setCursors] = useState(true)
-  const [dialog, open] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const [editing, setEditing] = useState(null)
   const [presenting, setPresenting] = useState(false)
   const present = useCallback(() => {
     setPresenting(!presenting)
     if (!presenting) document.documentElement.requestFullscreen?.().catch(() => {})
     else if (document.fullscreenElement) document.exitFullscreen()
   }, [presenting])
+  const slideOrder = orderFor(state)
   const index = state.index,
     q = state.questions[index]
+  function open(kind) {
+    if (host && (kind === 'content' || kind === 'models'))
+      setEditing(kind === 'models' ? 'tierLists' : sectionForSlide(index))
+    else setDialog(kind)
+  }
   useEffect(() => {
-    if (screen || !admitted) return
+    if (screen || !admitted || editing !== null) return
     function fullscreen() {
       if (!document.fullscreenElement) setPresenting(false)
     }
@@ -204,14 +231,14 @@ export default function Room({ screen = false, spectator = false }) {
       )
         return
       if (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && presenting)) return present()
-      if (!host || round || !e.key.startsWith('Arrow')) return
+      if (!host || round || raffle || !e.key.startsWith('Arrow')) return
       e.preventDefault()
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const next = index + (e.key === 'ArrowLeft' ? -1 : 1)
+        const next = slideOrder[slideOrder.indexOf(index) + (e.key === 'ArrowLeft' ? -1 : 1)]
         if (slides[next]) command('slide', { index: next })
       } else {
         const next = q + (e.key === 'ArrowUp' ? -1 : 1)
-        if (slides[index][4][next]) command('question', { index: next })
+        if (questionsFor(state, index)[next]) command('question', { index: next })
       }
     }
     document.addEventListener('fullscreenchange', fullscreen)
@@ -220,11 +247,26 @@ export default function Room({ screen = false, spectator = false }) {
       document.removeEventListener('fullscreenchange', fullscreen)
       document.removeEventListener('keydown', onKey)
     }
-  }, [screen, present, presenting, dialog, host, index, q, command, round, admitted])
+  }, [
+    screen,
+    present,
+    presenting,
+    dialog,
+    host,
+    index,
+    q,
+    command,
+    round,
+    admitted,
+    editing,
+    raffle,
+    slideOrder,
+    state,
+  ])
   if (!admitted)
     return (
       <>
-        <Lobby room={room} screen={screen} open={open} />
+        <Lobby room={room} screen={screen} open={open} publicRaffle={publicRaffle} />
         {(dialog === 'auth' || dialog === 'tour') && (
           <Dialog kind={dialog} close={() => open(null)} room={room} />
         )}
@@ -235,6 +277,8 @@ export default function Room({ screen = false, spectator = false }) {
         )}
       </>
     )
+  if (host && editing !== null)
+    return <ContentEditor room={room} initialSection={editing} back={() => setEditing(null)} />
   const classes = [
     'room',
     !host && 'guest',
@@ -272,7 +316,7 @@ export default function Room({ screen = false, spectator = false }) {
           {(!screen || room.now > 0) && (
             <Stage room={room} screen={screen || spectator} cursors={cursors} />
           )}
-          {!screen && !spectator && <Navigation room={room} />}
+          {!screen && !spectator && <Navigation room={room} open={open} />}
         </div>
         {!screen && <Panels room={room} open={open} />}
       </main>

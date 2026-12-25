@@ -1,10 +1,37 @@
 import { YouTube } from './youtube'
 import { TourButton } from './tour'
 import { useState } from 'react'
-import { bioLimit } from '../../src/state'
+import { bioLimit, participantNameLimit } from '../../src/state'
 import { maxInvites, parseList, validateRecipients } from '../../src/recipients'
 import { Avatar } from './avatar'
 import { Icon } from './shared'
+import { Sponsors } from './sponsors'
+import { RaffleStatus, usePublicRaffle } from './raffle'
+
+function LobbyRaffle({ raffle, registration }) {
+  return (
+    <a href="/sorteos" className="lobbyRaffle">
+      <span className="raffleSummary">
+        <strong>{raffle?.title || 'Sorteos del encuentro'}</strong>
+        <span aria-live="polite">
+          {raffle ? (
+            <RaffleStatus raffle={raffle} />
+          ) : registration?.open ? (
+            'Inscripción abierta'
+          ) : registration ? (
+            'Inscripción cerrada'
+          ) : (
+            'Consulta la inscripción'
+          )}
+        </span>
+      </span>
+      <span className="raffleAction">
+        {raffle ? 'Ver sorteo' : registration?.open ? 'Participar' : 'Ver sorteos'}{' '}
+        <Icon name="right" />
+      </span>
+    </a>
+  )
+}
 
 export function BioField({ initial = '' }) {
   const [text, setText] = useState(initial)
@@ -33,11 +60,13 @@ export function BioField({ initial = '' }) {
   )
 }
 
-export function Lobby({ room, screen, open }) {
+export function Lobby({ room, screen, open, publicRaffle }) {
   const { invitation, status, ready } = room
+  const publicLobby = !screen && !room.spectator
+  const publicInfo = usePublicRaffle(publicRaffle, publicLobby)
   const [checked, setChecked] = useState(false)
   return (
-    <div className="lobby">
+    <div className={publicLobby ? 'lobby publicLobby' : 'lobby'}>
       <header>
         <div className="brand">ElFrontend</div>
         {!screen && (
@@ -61,7 +90,12 @@ export function Lobby({ room, screen, open }) {
       </header>
       <main>
         <div className="lobbyText">
-          <div className="lobbyDate">29 de diciembre de 2026</div>
+          <div className="lobbyDate">
+            <span>29 de diciembre de 2026</span>
+            {!screen && !room.spectator && (
+              <a className="officialScheduleLink" href="/horario/oficial">Horario oficial</a>
+            )}
+          </div>
           <h1>
             Encuentro de
             <br />
@@ -114,12 +148,19 @@ export function Lobby({ room, screen, open }) {
             </form>
           ) : (
             <>
+              <div className="lobbyGiveaways">
+                <LobbyRaffle {...publicInfo} />
+                <a className="prizesLink" href="/premios">
+                  Ver premios
+                </a>
+              </div>
               <h2>Acceso por invitación</h2>
               <p>Abre el enlace personal que te enviamos por correo para unirte a la sala.</p>
             </>
           )}
         </div>
       </main>
+      <Sponsors brands={publicInfo.brands} />
     </div>
   )
 }
@@ -153,7 +194,8 @@ function LinkRow({ item, id, screen, spectator }) {
       </div>
       {(screen || spectator) && (
         <a className="primary openScreen" href={url} target="_blank" rel="noreferrer">
-          {spectator ? 'Abrir vista de invitado' : 'Abrir pantalla limpia'} <Icon name="window" />
+          {spectator ? 'Abrir vista de invitado' : 'Abrir pantalla limpia'}{' '}
+          <Icon name="window" />
         </a>
       )}
     </div>
@@ -208,7 +250,8 @@ export function CreateLink({ room, screen, close }) {
             <p>Usa este enlace privado de solo lectura en OBS o Flive.</p>
           ) : (
             <p>
-              {link.items.length - pending.length} de {link.items.length} invitaciones enviadas.
+              {link.items.length - pending.length} de {link.items.length} invitaciones
+              enviadas.
             </p>
           )}
           {link.error && <p role="alert">{link.error}</p>}
@@ -302,7 +345,12 @@ export function CreateLink({ room, screen, close }) {
             />
             <label className="csv">
               Cargar CSV o TSV{' '}
-              <input type="file" accept=".csv,.tsv,.txt" disabled={disabled} onChange={upload} />
+              <input
+                type="file"
+                accept=".csv,.tsv,.txt"
+                disabled={disabled}
+                onChange={upload}
+              />
             </label>
             {text && (
               <div className="reviewList">
@@ -323,7 +371,13 @@ export function CreateLink({ room, screen, close }) {
         ) : (
           <>
             <label htmlFor="inviteName">Nombre en la sala</label>
-            <input id="inviteName" name="name" maxLength={24} required autoComplete="off" />
+            <input
+              id="inviteName"
+              name="name"
+              maxLength={participantNameLimit}
+              required
+              autoComplete="off"
+            />
             <label htmlFor="inviteEmail">Correo electrónico</label>
             <input
               id="inviteEmail"

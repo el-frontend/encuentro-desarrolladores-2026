@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, transition, snapshot, biography } from '../src/state.js'
-import { slides } from '../src/agenda.js'
+import { activeTier, initial, transition, snapshot, biography, restore, questionsFor } from '../src/state.js'
+import { slides, slideOrder, orderFor, durationFor } from '../src/agenda.js'
 const host = { id: 'host', host: true }
 const guest = { id: 'guest', host: false }
 const apply = (state, type, params = {}, time = 0, actor = host) =>
@@ -29,6 +29,9 @@ test('Only the host can change stage, including after a stale update', () => {
   assert.equal(apply(state, 'question', { index: -1 }), undefined)
   assert.equal(apply(state, 'slide', { index: 4, revision: -1 }), undefined)
   assert.equal(apply(state, 'speaker', { name: ' '.repeat(3) }), undefined)
+  const fullName = 'Á'.repeat(50)
+  assert.equal(apply(state, 'speaker', { name: fullName }).speaker, fullName)
+  assert.equal(apply(state, 'speaker', { name: fullName + 'z' }), undefined)
 })
 test('Timers split at transitions, retain earlier blocks and exclude pause', () => {
   let s = apply(initial(), 'timer', {}, 1000)
@@ -48,6 +51,68 @@ test('A question is retained independently for each slide', () => {
   s = apply(s, 'slide', { index: 1 })
   s = apply(s, 'question', { index: 1 })
   assert.deepEqual(s.questions.slice(0, 2), [2, 1])
+})
+test('Only moderation edits discussion questions and a stale editor cannot overwrite changes', () => {
+  const state = { ...initial(), index: 2 }
+  const edit = { section: 2, value: ['¿Qué quieres compartir?'], contentRevision: 0 }
+  assert.equal(apply(state, 'content', edit, 0, guest), undefined)
+  const saved = apply(state, 'content', edit)
+  assert.deepEqual(questionsFor(saved, 2), edit.value)
+  assert.equal(apply(saved, 'content', { ...edit, value: [] }), undefined)
+  assert.equal(apply(saved, 'question', { index: 1 }), undefined)
+  assert.deepEqual(questionsFor(restore(saved), 2), edit.value)
+  assert.deepEqual(questionsFor(apply(saved, 'reset'), 2), edit.value)
+  assert.deepEqual(questionsFor(apply(saved, 'goLive'), 2), edit.value)
+  assert.deepEqual(questionsFor(restore({ ...state, discussion: undefined }), 2), slides[2][4])
+})
+
+test('Editing the Tier List retains ballots and ranks for the names that remain', () => {
+  let state = apply(initial(), 'slide', { index: 5 })
+  const [first, keep] = state.models
+  state = apply(state, 'rank', { index: 0, rank: 1 })
+  state = apply(state, 'vote', { index: 1, rank: 2 }, 0, guest)
+  state = apply(state, 'content', {
+    section: 'models',
+    value: [keep, first, 'Nuevo modelo'],
+    contentRevision: 0,
+  })
+  assert.deepEqual(state.ranks, [5, 1, 5])
+  assert.deepEqual(state.ballots.guest, [2, null, null])
+  assert.equal(apply(state, 'content', { section: 'models', value: [keep, keep], contentRevision: 1 }), undefined)
+})
+
+test('Tier Lists can grow and retain independent models, ranks and private votes', () => {
+  let state = apply(initial(), 'slide', { index: 5 })
+  const first = { ...activeTier(state), title: 'Modelos del año', description: 'Vota por tu favorito' }
+  const second = {
+    id: '524180f6-e015-44da-a26c-97112d9b2353',
+    title: 'Herramientas',
+    description: '',
+    models: Array.from({ length: 12 }, (_, i) => 'Modelo ' + (i + 1)),
+  }
+  state = apply(state, 'vote', { index: 0, rank: 1 }, 0, guest)
+  state = apply(state, 'rank', { index: 0, rank: 2 })
+  state = apply(state, 'content', { section: 'tierLists', value: [first, second], contentRevision: 0 })
+  assert.deepEqual(activeTier(state), first)
+  assert.equal(state.ranks[0], 2)
+  assert.equal(apply(state, 'tierList', { listId: second.id }, 0, guest), undefined)
+  state = apply(state, 'tierList', { listId: second.id })
+  assert.deepEqual(state.models, second.models)
+  assert.equal(snapshot(state, guest.id, 0).state.savedTiers, undefined)
+  assert.deepEqual(snapshot(state, guest.id, 0).mine, [])
+  state = apply(state, 'vote', { index: 0, rank: 4 }, 0, guest)
+  state = apply(state, 'tierList', { listId: first.id })
+  assert.equal(state.ranks[0], 2)
+  assert.deepEqual(snapshot(state, guest.id, 0).mine, [1])
+  state = apply(restore(state), 'tierList', { listId: second.id })
+  assert.deepEqual(snapshot(state, guest.id, 0).mine, [4])
+  const reset = apply(state, 'goLive')
+  assert.deepEqual(reset.tierLists, [first, second])
+  assert.deepEqual(reset.savedTiers, {})
+  assert.deepEqual(reset.ballots, {})
+  const legacy = { ...initial() }
+  for (const field of ['tierLists', 'activeTierId', 'savedTiers']) delete legacy[field]
+  assert.deepEqual(activeTier(restore(legacy)).models, legacy.models)
 })
 test('Votes can be revised, never exposed to peers and follow retained models', () => {
   let s = apply(initial(), 'slide', { index: 5 })
@@ -107,4 +172,57 @@ test('Bios allow plain text and emoji, remove control characters and enforce the
   assert.equal(biography(42), undefined)
   assert.equal(biography('a'.repeat(161)), undefined)
   assert.equal(biography('a'.repeat(160)).length, 160)
+})
+
+test('Sponsor intermissions preserve the original slide IDs, clocks and answers', () => {
+  const saved = {
+    ...initial(),
+    index: 5,
+    blocks: [0, 1, 2, 3, 4, 5, 6, 7],
+    questions: [0, 1, 0, 1, 0, 0, 0, 1],
+  }
+  const next = restore(saved)
+  assert.equal(next.blocks.length, slides.length)
+  assert.deepEqual(next.questions.slice(0, 8), saved.questions)
+  assert.deepEqual(next.blocks.slice(0, 8), saved.blocks)
+  assert.equal(next.blocks[slideOrder[1]], 0)
+  assert.equal(slides[next.index][0], 'Tier List')
+  assert.equal(slides[slideOrder[1]][6], 'opening')
+  assert.equal(slides[slideOrder[5]][6], 'featured')
+  assert.equal(slides[slideOrder.at(-1)][6], 'closing')
+  assert.deepEqual(
+    [...new Set(slideOrder)].sort((a, b) => a - b),
+    slides.map((_, i) => i),
+  )
+})
+
+test('Sponsors default to hidden. Only moderation can publish or retract the three slots', () => {
+  const hidden = initial()
+  assert.equal(hidden.sponsorsVisible, false)
+  assert.deepEqual(orderFor(hidden), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.equal(restore({ ...hidden, sponsorsVisible: undefined, index: 9 }).index, 0)
+  for (const index of [8, 9, 10]) assert.equal(apply(hidden, 'slide', { index }), undefined)
+  assert.equal(apply(hidden, 'sponsors', { visible: true }, 0, guest), undefined)
+  assert.equal(apply(hidden, 'sponsors', { visible: 1 }), undefined)
+  const visible = apply(hidden, 'sponsors', { visible: true })
+  assert.equal(orderFor(visible).length, 11)
+  for (const state of [hidden, visible]) {
+    assert.equal(
+      orderFor(state).reduce((total, id) => total + durationFor(state, id), 0),
+      120,
+    )
+    assert.equal(restore(state).sponsorsVisible, state.sponsorsVisible)
+    for (const type of ['reset', 'goLive'])
+      assert.equal(apply(state, type).sponsorsVisible, state.sponsorsVisible)
+  }
+  for (const [index, prior] of [
+    [8, 0],
+    [9, 3],
+    [10, 7],
+  ]) {
+    const current = apply(visible, 'slide', { index })
+    const off = apply(current, 'sponsors', { visible: false })
+    assert.equal(off.index, prior)
+    assert.equal(off.sponsorsVisible, false)
+  }
 })

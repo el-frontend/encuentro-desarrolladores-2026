@@ -29,7 +29,7 @@ export const slides = [
   [
     'Inicio',
     'Bienvenida',
-    10,
+    8,
     'havana',
     [
       'Encuentro de desarrolladores cubanos',
@@ -53,7 +53,7 @@ export const slides = [
   [
     'Agentes',
     'Programar con agentes',
-    25,
+    22,
     'learn',
     [
       '¿Qué parte de tu trabajo todavía no le confías a un agente?',
@@ -93,7 +93,7 @@ export const slides = [
   [
     'Cierre',
     'Rumbo a 2027',
-    5,
+    4,
     'tier',
     [
       '¿Qué te atreves a predecir para 2027?',
@@ -102,7 +102,37 @@ export const slides = [
     ],
     '50%',
   ],
+  ['Patrocinan', 'Presentación de patrocinadores', 2, 'havana', [], 'center', 'opening'],
+  ['Principal', 'Patrocinio principal', 3, 'learn', [], 'center', 'featured'],
+  ['Gracias', 'Gracias a los patrocinadores', 1, 'havana', [], 'center', 'closing'],
 ]
+// Preserve saved slide IDs and speaker times across deployments.
+export const slideOrder = [0, 8, 1, 2, 3, 9, 4, 5, 6, 7, 10]
+export const discussionSlides = slideOrder.filter(
+  (id) => id !== quickSlide && slides[id][4].length,
+)
+export const contentLimits = {
+  tierLists: 12,
+  tierTitleLength: 64,
+  tierDescriptionLength: 120,
+  models: 12,
+  modelLength: 22,
+  questions: 12,
+  questionLength: 140,
+  quick: 12,
+  quickTitleLength: 96,
+  options: 8,
+  optionLength: 32,
+}
+const baseOrder = slideOrder.filter((id) => !slides[id][6])
+export const orderFor = (state) => (state.sponsorsVisible ? slideOrder : baseOrder)
+
+// Return the time allotted to the three sponsor slots to their original blocks.
+export function durationFor(state, id) {
+  const extra = state.sponsorsVisible ? 0 : ({ 0: 2, 2: 3, 7: 1 }[id] ?? 0)
+  return slides[id][2] + extra
+}
+
 export const defaults = [
   'GPT-4.1',
   'Claude Sonnet 4',

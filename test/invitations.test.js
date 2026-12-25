@@ -22,6 +22,13 @@ test('Bulk accepts CSV and spreadsheets and catches invalid, oversized and dupli
     2,
   )
   assert.equal(validateRecipients(Array(101).fill(people[0])).errors.length, 1)
+  const fullName = 'Á'.repeat(50)
+  const email = 'largo@example.com'
+  assert.deepEqual(parseList(`${fullName},${email}`), {
+    people: [{ name: fullName, email }],
+    errors: [],
+  })
+  assert.match(parseList(`${fullName}z,${email}`).errors[0], /hasta 50 caracteres/)
 })
 
 async function batch() {
@@ -75,6 +82,12 @@ test('Resend receives one personal message per address, retry identifiers stay s
     assert.ok(message.html.includes('/#invitacion=' + entries[i].ticket))
     assert.ok(!message.html.includes(entries[1 - i].ticket))
     assert.ok(message.text.includes(entries[i].ticket))
+    for (const body of [message.text, message.html.replace(/<[^>]+>/g, '')]) {
+      assert.ok(body.includes('martes 29 de diciembre de 2026'))
+      assert.ok(body.includes('Hora de Cuba'))
+      assert.ok(body.includes('10:45 a. m. · Nos vemos en la sala.'))
+      assert.ok(body.includes('11:00 a. m. · Comienza el directo.'))
+    }
   })
   assert.ok(calls[0].body[0].html.includes('Luz &amp; Ana'))
   assert.deepEqual(

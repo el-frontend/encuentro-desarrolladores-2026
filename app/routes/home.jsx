@@ -1,4 +1,9 @@
 import Room from '../room'
-export default function Home() {
-  return <Room />
+
+export function loader({ context }) {
+  return context.publicRaffle()
+}
+
+export default function Home({ loaderData }) {
+  return <Room publicRaffle={loaderData} />
 }

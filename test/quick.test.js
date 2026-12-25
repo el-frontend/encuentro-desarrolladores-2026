@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, restore, transition, snapshot, questionAt } from '../src/state.js'
+import { initial, restore, transition, snapshot, questionAt, roundDuration } from '../src/state.js'
 import { quickSlide, quickQuestions, questionMs, roundMs, slides } from '../src/agenda.js'
 
 const host = { id: 'host', host: true }
@@ -41,6 +41,27 @@ test('Each server deadline switches the accepted question, even without a connec
   }
   assert.equal(questionAt(start, start + roundMs), -1)
   assert.deepEqual(snapshot(s, a.id, start + roundMs).picks, [1, 1, 1, 1, 1, 1])
+})
+
+test('A quick-round edit applies to the next run and preserves earlier results', () => {
+  const nextQuestions = [{ title: '¿Mañana o tarde?', options: ['Mañana', 'Tarde'] }]
+  const running = vote(begin(), 0, 2, 1000)
+  const edited = transition(running, {
+    type: 'content',
+    section: 'quick',
+    value: nextQuestions,
+    contentRevision: 0,
+  }, host, start + 2500)
+  assert.equal(roundDuration(edited), roundMs)
+  assert.deepEqual(snapshot(restore(edited), a.id, start + roundMs).results[0], [0, 0, 1])
+  const nextStart = start + roundMs + 100
+  const next = begin(edited, nextStart)
+  assert.deepEqual(next.roundQuestions, nextQuestions)
+  assert.equal(roundDuration(next), questionMs)
+  const packet = { type: 'answer', start: nextStart, index: 0, choice: 2 }
+  assert.equal(transition(next, packet, a, nextStart), undefined)
+  const answered = transition(next, { ...packet, choice: 1 }, a, nextStart)
+  assert.deepEqual(snapshot(answered, a.id, nextStart + questionMs).results, [[0, 1]])
 })
 
 test('Private choices survive reconnects, totals count one answer per browser, including skipped questions', () => {

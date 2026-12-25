@@ -1,4 +1,4 @@
-import { label } from './state.js'
+import { label, participantNameLimit } from './state.js'
 
 export const maxInvites = 100
 
@@ -9,11 +9,13 @@ export function validateRecipients(rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > maxInvites)
     return { people, errors: ['Incluye entre 1 y ' + maxInvites + ' personas.'] }
   rows.forEach((row, i) => {
-    const name = label(row?.name)
+    const name = label(row?.name, participantNameLimit)
     const email = typeof row?.email === 'string' ? row.email.trim().toLowerCase() : ''
     const line = 'Fila ' + (i + 1) + ' · '
     if (!name || name !== row.name.trim() || name.toLowerCase() === 'carlos chao')
-      errors.push(line + 'Usa un nombre de hasta 24 caracteres distinto al del moderador.')
+      errors.push(
+        line + `Usa un nombre de hasta ${participantNameLimit} caracteres distinto al del moderador.`,
+      )
     else if (email.length > 254 || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))
       errors.push(line + 'Revisa el correo.')
     else if (seen.has(email)) errors.push(line + 'Correo duplicado.')

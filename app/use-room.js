@@ -1,9 +1,11 @@
+import { useRaffle } from './components/raffle'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { initial, snapshot, questionAt } from '../src/state'
+import { initial, snapshot, questionAt, roundDuration } from '../src/state'
 import { questionMs } from '../src/agenda'
 
 function useRoundClock({ state, offset, results }) {
   const start = state.roundStart
+  const duration = roundDuration(state)
   const [tick, setTick] = useState(0)
   useEffect(() => {
     if (start === null || results) return
@@ -12,7 +14,8 @@ function useRoundClock({ state, offset, results }) {
       clearTimeout(timer)
       const now = Date.now() + offset
       setTick(now)
-      if (questionAt(start, now) >= 0) timer = setTimeout(update, 1000 - ((now - start) % 1000))
+      if (questionAt(start, now, duration) >= 0)
+        timer = setTimeout(update, 1000 - ((now - start) % 1000))
     }
     update()
     document.addEventListener('visibilitychange', update)
@@ -20,10 +23,10 @@ function useRoundClock({ state, offset, results }) {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [start, offset, results])
+  }, [start, duration, offset, results])
   if (start === null || results) return null
   const now = Math.max(tick, start)
-  const index = questionAt(start, now)
+  const index = questionAt(start, now, duration)
   return { index, seconds: Math.ceil((start + (index + 1) * questionMs - now) / 1000) }
 }
 
@@ -36,9 +39,14 @@ function remember(key, value) {
   }
 }
 
-export function useRoom(screen, spectator) {
+export function useRoom(screen, spectator, admin = false) {
   const [data, setData] = useState(() => ({ ...snapshot(initial(), '', 0), offset: 0 }))
   const round = useRoundClock(data)
+  const { raffle, registration, catalog, mailReady, usage, receiveRaffle } = useRaffle()
+  const [brands, setBrands] = useState(null)
+  const [raffleError, setRaffleError] = useState('')
+  const [raffleAck, setRaffleAck] = useState(null)
+  const [contentResult, setContentResult] = useState(null)
   const [presence, setPresence] = useState({ count: 0, roster: [], hand: false })
   const [status, setStatus] = useState('')
   const [host, setHost] = useState(false)
@@ -65,20 +73,27 @@ export function useRoom(screen, spectator) {
     timer.current = setTimeout(() => setMessage(''), 3200)
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
-  const enter = useCallback((credentials) => {
-    setAvatar(null)
-    setHost(false)
-    setAdmitted(false)
-    setAlias('')
-    setMessage('')
-    setPresence({ count: 0, roster: [], hand: false })
-    setStatus(credentials ? 'Conectando a la sala…' : '')
-    setAccess(credentials)
-    setLink(null)
-  }, [])
+  const enter = useCallback(
+    (credentials) => {
+      receiveRaffle({ raffle: null })
+      setBrands(null)
+      setRaffleError('')
+      setContentResult(null)
+      setAvatar(null)
+      setHost(false)
+      setAdmitted(false)
+      setAlias('')
+      setMessage('')
+      setPresence({ count: 0, roster: [], hand: false })
+      setStatus(credentials ? 'Conectando a la sala…' : '')
+      setAccess(credentials)
+      setLink(null)
+    },
+    [receiveRaffle],
+  )
 
   function authenticate(value) {
-    remember(savedKey, null)
+    if (!admin) remember(savedKey, null)
     enter(value ? { key: value } : null)
   }
 
@@ -91,6 +106,7 @@ export function useRoom(screen, spectator) {
   }, [fragment])
 
   useEffect(() => {
+    if (admin) return
     const params = new URLSearchParams(location.hash.slice(1))
     const ticket = params.get(fragment)
     if (ticket === null) {
@@ -134,7 +150,7 @@ export function useRoom(screen, spectator) {
           })
       })
     return () => controller.abort()
-  }, [screen, spectator, fragment, savedKey, enter])
+  }, [admin, screen, spectator, fragment, savedKey, enter])
 
   useEffect(() => {
     if (!access) return
@@ -175,6 +191,21 @@ export function useRoom(screen, spectator) {
             setData({ ...packet, offset: packet.now - lastSeen })
             setStatus('')
             break
+          case 'sponsors':
+            setBrands(packet.brands)
+            break
+          case 'raffle':
+            receiveRaffle(packet)
+            break
+          case 'raffleAck':
+            setRaffleAck(packet.requestId)
+            break
+          case 'raffleError':
+            setRaffleError(packet.error)
+            break
+          case 'contentResult':
+            setContentResult(packet)
+            break
           case 'invitation':
             setLink((prev) => {
               if (!prev?.items) return packet
@@ -207,11 +238,14 @@ export function useRoom(screen, spectator) {
       client.onclose = (event) => {
         if (!active) return
         socket.current = null
-        if (event.code === 4003 || event.code === 4001) {
-          remember(savedKey, null)
+        setBrands(null)
+        if (event.code === 4003 || event.code === 4001 || event.code === 4029) {
+          if (!admin) remember(savedKey, null)
           enter(null)
           if (event.code === 4003) notice('Clave incorrecta o sin configurar.')
-          else setInvitation({ error: 'El enlace no es válido o ya venció. Solicita uno nuevo.' })
+          else if (event.code === 4029) notice('Demasiados intentos. Vuelve a intentarlo más tarde.')
+          else
+            setInvitation({ error: 'El enlace no es válido o ya venció. Solicita uno nuevo.' })
           return
         }
         setLink(null)
@@ -233,13 +267,16 @@ export function useRoom(screen, spectator) {
       client.close()
       socket.current = null
     }
-  }, [access, screen, spectator, notice, savedKey, enter])
+  }, [access, admin, screen, spectator, notice, savedKey, enter, receiveRaffle])
 
   const send = useCallback(
     (type, fields = {}) => {
-      if (socket.current?.readyState === WebSocket.OPEN)
+      if (socket.current?.readyState === WebSocket.OPEN) {
         socket.current.send(JSON.stringify({ type, ...fields }))
-      else if (type !== 'cursor') notice('Esperando conexión…')
+        return true
+      }
+      if (type !== 'cursor') notice('Esperando conexión…')
+      return false
     },
     [notice],
   )
@@ -253,6 +290,19 @@ export function useRoom(screen, spectator) {
   return {
     ...data,
     round,
+    raffle,
+    brands,
+    registration,
+    usage,
+    catalog,
+    mailReady,
+    raffleError,
+    raffleAck,
+    contentResult,
+    manage: (action, fields) => {
+      setRaffleError('')
+      if (host) send('raffle', { action, ...fields })
+    },
     ...presence,
     status,
     host,
@@ -261,6 +311,7 @@ export function useRoom(screen, spectator) {
     message,
     admitted,
     spectator,
+    chatCredentials: !screen && !spectator && !admin && admitted ? access : null,
     invitation,
     link,
     setLink,

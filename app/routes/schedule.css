@@ -1,0 +1,383 @@
+.schedulePage {
+  min-height: 100svh;
+  --warm: #ffab77;
+}
+.schedulePage header {
+  display: flex;
+  justify-content: flex-start;
+  height: 74px;
+  padding: 0 4%;
+  max-width: 1640px;
+  margin: auto;
+}
+.schedulePage header a {
+  color: var(--paper);
+  text-decoration: none;
+}
+.schedulePage header a:last-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+  font-weight: bold;
+}
+.schedulePage header a:last-child:hover {
+  color: var(--warm);
+}
+.schedulePage header span {
+  padding-left: 20px;
+  margin-left: 12px;
+  border-left: 1px solid #505055;
+  color: #ccc7c0;
+}
+.schedulePage main {
+  width: min(100%, 1640px);
+  min-height: calc(100svh - 74px);
+  display: grid;
+  grid-template-columns: 51% minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  margin: 0 auto;
+}
+.schedulePoster {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(56px, 9svh, 110px) 0 min(42svh, 420px) 12%;
+}
+.schedulePoster::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: clamp(335px, 55svh, 620px);
+  background:
+    linear-gradient(180deg, #101012, transparent 27%),
+    linear-gradient(270deg, #101012, transparent 20%),
+    var(--havana) 28% center/cover;
+}
+.scheduleDate {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--warm);
+  font-size: clamp(15px, 1.25vw, 19px);
+  font-weight: bold;
+}
+.scheduleDate svg {
+  width: 1.18em;
+  height: 1.18em;
+}
+.schedulePoster h1 {
+  margin: 18px 0 0;
+  font:
+    clamp(54px, 6.7vw, 108px) / 0.99 Display,
+    sans-serif;
+  letter-spacing: -0.018em;
+  color: var(--paper);
+  text-shadow: 0 2px 20px #101012ad;
+}
+.schedulePanel {
+  width: min(86%, 478px);
+  min-width: 0;
+  align-self: center;
+  margin: 0 auto;
+  padding: clamp(32px, 5vh, 66px) 0;
+}
+.schedulePanel form,
+.pollReceipt {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.schedulePanel h2 {
+  margin: 0 0 6px;
+  color: var(--paper);
+  font:
+    clamp(32px, 3.5vw, 52px) / 1.06 Display,
+    sans-serif;
+}
+.schedulePanel p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+  color: #d5d1ce;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.schedulePanel p[role='alert'] {
+  color: #ffac90;
+}
+.schedulePanel label {
+  font-weight: bold;
+}
+.schedulePanel input:not([type='radio']),
+.pollZone select {
+  font:
+    16px Space,
+    sans-serif;
+  padding: 13px 15px;
+  background: #19191c;
+  border-color: #444449;
+}
+.schedulePanel button.primary {
+  min-height: 52px;
+  font-size: 17px;
+  margin-top: 4px;
+}
+.schedulePanel button.primary:disabled {
+  opacity: 0.68;
+}
+.schedulePanel button.ghost {
+  min-height: 44px;
+}
+.schedulePanel small {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #b4b2b4;
+}
+.schedulePanel fieldset {
+  margin: 4px 0 12px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.schedulePanel legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pollZone {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #d8d4ce;
+  font-size: 15px;
+}
+.pollZone svg {
+  color: var(--warm);
+  width: 21px;
+  height: 21px;
+}
+.pollZone button {
+  margin-left: auto;
+  min-height: 32px;
+  color: var(--warm);
+  font-size: 14px;
+  border: 0;
+  background: none;
+  padding: 0 1px;
+}
+.pollZone button:hover {
+  text-decoration: underline;
+}
+.pollZone span {
+  overflow-wrap: anywhere;
+}
+.pollOption,
+.chosenTime {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 72px;
+  background: #19191c;
+  border: 1px solid #38383d;
+  border-radius: 13px;
+  padding: 12px 18px;
+  color: #fbf3e8;
+}
+.pollOption {
+  cursor: pointer;
+}
+.pollOption:has(:focus-visible) {
+  outline: 2px solid var(--warm);
+  outline-offset: 3px;
+}
+.pollOption:hover {
+  border-color: #817974;
+  background: #202023;
+}
+.pollOption:has(:checked),
+.chosenTime {
+  background: #322218;
+  border-color: var(--orange);
+}
+.schedulePanel .pollOption input {
+  grid-area: 1/4;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--orange);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  outline: none;
+}
+.pollOption strong,
+.chosenTime strong {
+  grid-area: 1/2;
+  font-size: clamp(19px, 1.75vw, 25px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.scheduleClock {
+  grid-area: 1/1;
+  width: 34px;
+  height: 34px;
+  color: var(--warm);
+}
+.cubaTime {
+  grid-area: 1/3;
+  color: #b9b5b3;
+  font-weight: 400;
+  font-size: 14px;
+}
+.chosenTime {
+  grid-template-columns: 35px minmax(0, 1fr) auto;
+}
+.otherTime {
+  display: grid;
+  grid-template-columns: 1fr minmax(125px, auto);
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+}
+.otherTime small {
+  grid-column: 1/-1;
+  color: var(--warm);
+}
+.schedulePanel #pollCode {
+  font: 24px Mono;
+  letter-spacing: 0.35em;
+}
+.pollBar progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--orange);
+}
+.schedulePanel summary {
+  cursor: pointer;
+  color: var(--warm);
+  margin-bottom: 10px;
+}
+@media (max-width: 1050px) {
+  .schedulePage main {
+    grid-template-columns: 47% minmax(0, 1fr);
+  }
+  .schedulePoster {
+    padding-left: 9%;
+  }
+  .schedulePoster h1 {
+    font-size: 6.35vw;
+  }
+  .schedulePanel {
+    width: 90%;
+  }
+}
+@media (max-width: 900px), (max-height: 690px) and (min-width: 781px) {
+  .schedulePoster::before {
+    height: 45%;
+  }
+}
+@media (max-width: 940px) {
+  .pollOption:has(.cubaTime),
+  .chosenTime:has(.cubaTime) {
+    grid-template-columns: 34px 1fr 20px;
+    row-gap: 3px;
+  }
+  .pollOption:has(.cubaTime) input {
+    grid-area: 1/3/3/4;
+  }
+  .cubaTime {
+    grid-area: 2/2;
+    font-size: 13px;
+  }
+  .pollOption:has(.cubaTime) .scheduleClock,
+  .chosenTime:has(.cubaTime) .scheduleClock {
+    grid-row: 1/3;
+  }
+}
+@media (max-width: 780px) {
+  .schedulePage header {
+    height: 60px;
+    padding: 0 5%;
+  }
+  .schedulePage .brand {
+    font-size: 21px;
+  }
+  .schedulePage header span {
+    display: none;
+  }
+  .schedulePage main {
+    display: block;
+    min-height: 0;
+  }
+  .schedulePoster {
+    padding: 26px 5% 32px;
+  }
+  .schedulePoster::before {
+    inset: 0;
+    height: auto;
+    background:
+      linear-gradient(0deg, #101012, transparent 24%),
+      linear-gradient(90deg, #101012 41%, #101012ad 60%, transparent 94%),
+      var(--havana) left 41vw center / auto 115% no-repeat;
+  }
+  .schedulePoster h1 {
+    font-size: clamp(42px, 10.5vw, 67px);
+    margin-top: 12px;
+  }
+  .scheduleDate {
+    font-size: 14px;
+    gap: 6px;
+    text-shadow: 0 1px 4px #101012;
+  }
+  .schedulePanel {
+    width: min(90%, 500px);
+    padding: 0 0 36px;
+  }
+  .schedulePanel form {
+    gap: 10px;
+  }
+  .schedulePanel fieldset {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pollOption,
+  .chosenTime {
+    min-height: 58px;
+    padding: 9px 14px;
+    column-gap: 10px;
+  }
+  .scheduleClock {
+    width: 30px;
+    height: 30px;
+  }
+  .pollOption strong,
+  .chosenTime strong {
+    font-size: 20px;
+  }
+  .pollZone {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .schedulePanel small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .scheduleDate {
+    font-size: 13px;
+  }
+  .pollZone svg {
+    display: none;
+  }
+  .otherTime {
+    grid-template-columns: 1fr;
+  }
+}

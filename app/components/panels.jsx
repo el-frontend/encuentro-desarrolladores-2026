@@ -1,7 +1,9 @@
-import { moderator } from '../../src/state'
+import { RafflePanel } from './raffle-controls'
+import { moderator, questionsFor } from '../../src/state'
 import { Avatar } from './avatar'
+import { LiveChat } from './chat'
 import { useEffect, useState } from 'react'
-import { slides, grades, colors, quickSlide } from '../../src/agenda'
+import { slides, grades, colors, quickSlide, durationFor } from '../../src/agenda'
 import { QuickPanel } from './quick'
 import { fmt, Icon, initials, pad } from './shared'
 
@@ -82,7 +84,8 @@ function Timers({ room, open }) {
   }, [state.running, state.start])
   const delta = state.running ? Math.max(0, now + offset - state.start) : 0
   const elapsed = state.blocks[state.index] + delta
-  const [name, , duration] = slides[state.index]
+  const [name] = slides[state.index]
+  const duration = durationFor(state, state.index)
   const budget = duration * 60000
   const total = state.blocks.reduce((sum, time) => sum + time, delta)
   function random() {
@@ -165,7 +168,10 @@ function Timers({ room, open }) {
             )}
           </div>
           <div className="bar">
-            <div id="progress" style={{ width: Math.min(100, (elapsed / budget) * 100) + '%' }} />
+            <div
+              id="progress"
+              style={{ width: Math.min(100, (elapsed / budget) * 100) + '%' }}
+            />
           </div>
           <div className="spread">
             <small id="block">
@@ -218,10 +224,19 @@ function Votes({ room: { state, tally, mine, host, command } }) {
 function Questions({ room, open }) {
   const { host, state, command } = room
   const { index, models, ranks, selected } = state
+  if (slides[index][6])
+    return (
+      <section className="panel">
+        <h2>{slides[index][1]}</h2>
+        <a href="/sorteos" target="_blank" rel="noopener" className="sponsorLink">
+          Ver sorteos <Icon name="right" />
+        </a>
+      </section>
+    )
   if (index === quickSlide) return <QuickPanel room={room} open={open} />
   const tier = index === 5
   if (!host && !tier) return null
-  const questions = slides[index][4],
+  const questions = questionsFor(state, index),
     q = state.questions[index]
   return (
     <section className="panel" id="questionPanel">
@@ -235,19 +250,33 @@ function Questions({ room, open }) {
               ? 'Preguntas'
               : 'Apertura'}
         </h2>
-        <span className="tag" id="qCount">
-          {tier
-            ? ranks.filter((r) => r < 5).length + ' / ' + models.length
-            : pad(q + 1) + ' / ' + pad(questions.length)}
-        </span>
+        {(tier || questions.length > 0) && (
+          <span className="tag" id="qCount">
+            {tier
+              ? ranks.filter((r) => r < 5).length + ' / ' + models.length
+              : pad(q + 1) + ' / ' + pad(questions.length)}
+          </span>
+        )}
       </div>
       {host && (
         <div id="questions">
           {tier ? (
             <>
               <div className="note">
-                Selecciona un modelo y luego su nivel en el tablero. También puedes arrastrarlo.
+                Selecciona un modelo y luego su nivel en el tablero. También puedes
+                arrastrarlo.
               </div>
+              {state.tierLists.length > 1 && (
+                <>
+                  <label htmlFor="activeTierList">Tier List activa</label>
+                  <select id="activeTierList" value={state.activeTierId}
+                    onChange={(event) => command('tierList', { listId: event.target.value })}>
+                    {state.tierLists.map(({ id, title }) => (
+                      <option key={id} value={id}>{title}</option>
+                    ))}
+                  </select>
+                </>
+              )}
               <select
                 aria-label="Modelo activo"
                 id="model"
@@ -261,7 +290,7 @@ function Questions({ room, open }) {
                 ))}
               </select>
               <button id="editModels" onClick={() => open('models')}>
-                Editar modelos
+                Editar Tier Lists
               </button>
             </>
           ) : (
@@ -277,6 +306,11 @@ function Questions({ room, open }) {
               </button>
             ))
           )}
+          {!tier && (
+            <button className="ghost" onClick={() => open('content')}>
+              Editar preguntas
+            </button>
+          )}
         </div>
       )}
       {tier && <Votes room={room} />}
@@ -288,6 +322,7 @@ export function Panels({ room, open }) {
   const { host, count, hand, alias, send, spectator } = room
   return (
     <aside>
+      {room.raffle && <RafflePanel key={room.raffle.id} room={room} />}
       <Timers room={room} open={open} />
       {!host && !spectator && (
         <section className="panel" id="community">
@@ -320,7 +355,8 @@ export function Panels({ room, open }) {
           )}
         </section>
       )}
-      {!spectator && <Questions room={room} open={open} />}
+      {!room.raffle && !spectator && <Questions room={room} open={open} />}
+      {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
       <Participants room={room} open={open} />
     </aside>
   )

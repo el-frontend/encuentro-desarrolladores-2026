@@ -1,7 +1,10 @@
+import { SponsorSlide } from './sponsors'
+import { RaffleStage } from './raffle'
 import { Confetti } from './confetti'
 import { Avatar } from './avatar'
 import { useEffect, useRef, useState } from 'react'
-import { colors, grades, slides, quickSlide } from '../../src/agenda'
+import { colors, grades, slides, orderFor, quickSlide } from '../../src/agenda'
+import { activeTier, questionsFor } from '../../src/state'
 import { QuickStage } from './quick'
 import { Icon, pad } from './shared'
 
@@ -62,14 +65,14 @@ function Pointers({ receiver }) {
 
 function Board({ room: { host, state, command } }) {
   const drag = useRef(null)
+  const { title, description } = activeTier(state)
   function assign(rank, index = state.selected) {
     if (host) command('rank', { rank, index })
   }
   return (
     <div className="board">
-      <div className="tierTitle">
-        Tier List <strong className="accent">· Modelos de IA</strong>
-      </div>
+      <h1 className={'tierTitle' + (title.length > 36 ? ' longTierTitle' : '')}>{title}</h1>
+      {description && <p className="tierDescription">{description}</p>}
       {grades.map((grade, rank) => (
         <div
           key={grade}
@@ -135,7 +138,9 @@ export function artwork([, , , art, , position]) {
 export function Stage({ room, screen, cursors }) {
   const { state, host, alias, send, pointer } = room
   const { index, speaker } = state
-  const [, topic, , , questions] = slides[index]
+  const slideOrder = orderFor(state)
+  const [, topic, , , , , sponsor] = slides[index]
+  const questions = questionsFor(state, index)
   const q = state.questions[index],
     cover = index === 0 && q === 0,
     tier = index === 5,
@@ -150,22 +155,43 @@ export function Stage({ room, screen, cursors }) {
       y: (e.clientY - rect.top) / rect.height,
     })
   }
+  if (room.raffle)
+    return (
+      <div id="stage">
+        <RaffleStage room={room} />
+        <Confetti receiver={room.confetti} />
+      </div>
+    )
   return (
     <div id="stage" onPointerMove={move}>
       <div
         id="slide"
         aria-live="polite"
-        className={cover ? 'cover' : tier ? 'tier' : quick ? 'quick' : 'topic'}
+        className={
+          sponsor
+            ? 'sponsorSlide'
+            : cover
+              ? 'cover'
+              : tier
+                ? 'tier'
+                : quick
+                  ? 'quick'
+                  : 'topic'
+        }
         style={artwork(slides[index])}
       >
         <div className="slideHead">
           <div className="logo">ElFrontend</div>
           <span>
             {state.preview && <b className="previewMark">Ensayo</b>}
-            {cover ? '29 DIC 2026' : pad(index + 1) + ' / ' + pad(slides.length)}
+            {cover
+              ? '29 DIC 2026'
+              : pad(slideOrder.indexOf(index) + 1) + ' / ' + pad(slideOrder.length)}
           </span>
         </div>
-        {quick ? (
+        {sponsor ? (
+          <SponsorSlide kind={sponsor} brands={state.sponsorsVisible ? room.brands : null} />
+        ) : quick ? (
           <QuickStage room={room} />
         ) : tier ? (
           <Board room={room} />
@@ -183,10 +209,14 @@ export function Stage({ room, screen, cursors }) {
                 </h1>
               ) : (
                 <>
-                  <div className="kicker">
-                    {topic}　{pad(q + 1)} / {pad(questions.length)}
-                  </div>
-                  <h1>{questions[q]}</h1>
+                  {questions.length > 0 && (
+                    <div className="kicker">
+                      {topic}　{pad(q + 1)} / {pad(questions.length)}
+                    </div>
+                  )}
+                  <h1 className={questions[q]?.length > 85 ? 'longQuestion' : undefined}>
+                    {questions[q] || topic}
+                  </h1>
                 </>
               )}
             </div>

@@ -1,7 +1,11 @@
 import { useContext } from 'react'
-import { Links, Outlet, Scripts, Link } from 'react-router'
+import { Link, Links, Meta, Outlet, Scripts } from 'react-router'
 import { Nonce } from './nonce'
 import './styles.css'
+
+export function meta() {
+  return [{ title: 'ElFrontend · Encuentro de desarrolladores cubanos' }]
+}
 
 export function Layout({ children }) {
   const nonce = useContext(Nonce)
@@ -10,9 +14,11 @@ export function Layout({ children }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>ElFrontend · Encuentro de desarrolladores cubanos</title>
+        <Meta />
         <link rel="icon" href="/art/logo.svg" />
         <meta name="theme-color" content="#101012" />
+        <link rel="preload" href="/fonts/BarlowCondensed_700Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/SpaceGrotesk_400Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <Links />
       </head>
       <body>

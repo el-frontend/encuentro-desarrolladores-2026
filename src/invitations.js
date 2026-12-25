@@ -1,15 +1,32 @@
+import { timingSafeEqual } from 'node:crypto'
 import { moderator } from './state.js'
 
 const encoder = new TextEncoder()
 const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-const digest = async (value) =>
+export const digest = async (value) =>
   hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))))
+
+export async function signer(key) {
+  const secret = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(key),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  return async (fields) =>
+    hex(
+      new Uint8Array(
+        await crypto.subtle.sign('HMAC', secret, encoder.encode(JSON.stringify(fields))),
+      ),
+    )
+}
 
 export function hostMatches(value, key) {
   if (typeof key !== 'string' || key.length < 24 || typeof value !== 'string') return false
   const left = encoder.encode(value)
   const right = encoder.encode(key)
-  return left.length === right.length && crypto.subtle.timingSafeEqual(left, right)
+  return left.length === right.length && timingSafeEqual(left, right)
 }
 
 export class Invitations {
@@ -45,19 +62,7 @@ export class Invitations {
   }
 
   async create(people, key, batch, spectator = false) {
-    const secret = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(key),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign'],
-    )
-    const sign = async (fields) =>
-      hex(
-        new Uint8Array(
-          await crypto.subtle.sign('HMAC', secret, encoder.encode(JSON.stringify(fields))),
-        ),
-      )
+    const sign = await signer(key)
     // The same batch can be retried without changing the links. A new batch
     // creates new links, but the same email still gets only one ballot.
     const entries = await Promise.all(

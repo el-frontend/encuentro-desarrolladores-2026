@@ -1,0 +1,201 @@
+.contentHeader {
+  width: min(100%, 1380px);
+  margin-inline: auto;
+}
+.contentHeader .brand {
+  color: var(--paper);
+  text-decoration: none;
+}
+.contentHeader button {
+  width: auto;
+  min-height: 40px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.contentEditor {
+  width: min(90%, 1100px);
+  display: block;
+  margin: 38px auto 56px;
+}
+.contentEditor h1,
+.contentLogin h1 {
+  margin: 0 0 24px;
+  color: var(--paper);
+  font: clamp(38px, 5vw, 64px)/1 Display, sans-serif;
+}
+.editorLayout {
+  display: grid;
+  grid-template-columns: minmax(170px, 226px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 4vw, 48px);
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.editorSections {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding-left: 0;
+}
+.editorSections button {
+  justify-content: space-between;
+  min-height: 42px;
+  padding-inline: 12px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+.editorSections button:hover,
+.editorSections button[aria-current] {
+  background: #292124;
+  color: var(--paper);
+}
+.editorSections button[aria-current] {
+  border-color: #735038;
+  box-shadow: inset 3px 0 var(--orange);
+}
+.editorSelect {
+  display: none;
+}
+.editorDirty {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 100%;
+  background: #ffae80;
+}
+.editorForm h2 {
+  margin: 0 0 14px;
+  font: 700 clamp(23px, 3vw, 32px)/1.15 Space, sans-serif;
+  text-wrap: balance;
+}
+.editorHint {
+  margin: 0 0 18px;
+  line-height: 1.5;
+  color: #c8c1b8;
+}
+.editorFields {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.editorRow,
+.editorOption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.editorRowActions {
+  display: flex;
+  gap: 5px;
+}
+.editorFields label,
+.editorField,
+.contentLogin form {
+  display: grid;
+  gap: 6px;
+}
+.editorFields input,
+.editorFields select,
+.editorFields textarea,
+.editorSelect select {
+  min-width: 0;
+  min-height: 42px;
+  color: inherit;
+  font: 16px/1.4 Space, sans-serif;
+}
+.editorFields textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #19191b;
+  resize: vertical;
+}
+.editorForm button {
+  min-height: 42px;
+}
+.editorQuick {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #161618;
+}
+.editorOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.editorAdd {
+  justify-self: start;
+}
+.editorFooter {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  background: #101012;
+}
+.editorFooter[data-dirty='true'] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.editorFooter p {
+  margin: 0 0 10px;
+}
+.editorFooter [role='alert'],
+.contentLogin [role='alert'] {
+  color: #ffbd96;
+}
+.editorHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.contentLogin {
+  display: block;
+  width: min(90%, 430px);
+  margin: 12vh auto 40px;
+}
+.contentLogin form {
+  gap: 14px;
+}
+.contentLogin input,
+.contentLogin button {
+  min-height: 44px;
+}
+.room .contentLink {
+  color: #ffb183;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .editorLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editorSections {
+    display: none;
+  }
+  .editorSelect {
+    display: grid;
+    gap: 6px;
+  }
+}
+@media (max-width: 560px) {
+  .editorRow,
+  .editorOptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editorRowActions {
+    justify-content: end;
+  }
+}

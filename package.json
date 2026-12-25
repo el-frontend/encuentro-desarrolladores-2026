@@ -11,13 +11,15 @@
     "test": "node --test test/*.test.js",
     "check": "npm test && npm run build && wrangler deploy --dry-run",
     "deploy": "npm run build && wrangler deploy",
+    "test:poll": "node test/schedule-browser.js",
     "test:live": "node test/live.js",
     "build": "react-router build",
     "preview": "npm run build && wrangler dev",
     "dev:test": "wrangler dev --port 8792 --persist-to .wrangler/test",
     "test:ui": "node test/browser.js",
     "test:round": "node test/round.js",
-    "test:rehearsal": "node test/rehearsal.js"
+    "test:rehearsal": "node test/rehearsal.js",
+    "test:raffles": "node test/raffles.js"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.2",

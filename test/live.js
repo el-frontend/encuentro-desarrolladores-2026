@@ -140,7 +140,6 @@ try {
   await control('youtube', { url: currentUrl })
   viewer.send({ type: 'invite', name: 'Otro', email: 'test@example.com' })
   monitor.send({ type: 'invite', name: 'Otro', email: 'test@example.com' })
-  viewer.send({ type: 'profile', name: 'Prueba' })
 
   viewer.send({ type: 'hand', raised: true })
   await host.wait('presence', (p) => p.roster.some((user) => user.hand))

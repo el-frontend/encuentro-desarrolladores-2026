@@ -22,6 +22,7 @@ export default async function handleRequest(request, status, headers, context) {
         "default-src 'self'",
         "script-src 'self' 'nonce-" + nonce + "'",
         "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
         "connect-src 'self' " + new URL(request.url).origin.replace(/^http/, 'ws'),
         "object-src 'none'",
         "frame-ancestors 'none'",

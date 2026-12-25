@@ -1,41 +1,88 @@
+import { pollPath, pollRequest, SchedulePoll } from './schedule-poll.js'
 import { createRequestHandler } from 'react-router'
 import { DurableObject } from 'cloudflare:workers'
-import { biography, moderator, restore, transition, snapshot } from './state.js'
-import { roundMs } from './agenda.js'
-import { Invitations, hostMatches } from './invitations.js'
+import { biography, moderator, restore, transition, snapshot, questionAt, roundDuration } from './state.js'
+import { sponsors } from './brands/index.js'
+import { Raffles } from './raffles.js'
+import { RaffleAccess } from './raffle-access.js'
+import { Invitations } from './invitations.js'
 import { validateRecipients } from './recipients.js'
 import { sendInvitations } from './email.js'
 import { tourAsset } from './tour.js'
+import { participantChatPath, spectatorChatPath } from './chat.js'
+import { clientNetwork, hostNetworkAllowed, HostAttempts, PendingJoins } from './socket-access.js'
+import { liveCommand, parsePacket, validJoin } from './live-protocol.js'
+import { raffleCsrfToken, validRaffleCsrf } from './raffle-csrf.js'
+
+export { ChatRoom } from './chat-room.js'
 
 const handleRequest = createRequestHandler(
   () => import('virtual:react-router/server-build'),
   import.meta.env.MODE,
 )
 
+const eventDomain = 'encuentro.elfrontend.com'
+const eventAlias = 'www.' + eventDomain
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    const media = tourAsset(url.pathname, request, env.TOUR)
-    if (media) return media
-    if (url.pathname === '/directo' && request.method === 'GET')
-      return env.EVENT.getByName('encuentro-2026').fetch(request)
-    if (url.pathname === '/invitation') {
-      if (
-        request.method !== 'POST' ||
-        request.headers.get('Origin') !== url.origin ||
-        request.headers.get('content-type') !== 'application/json' ||
-        Number(request.headers.get('content-length') || Infinity) > 160
-      )
-        return new Response(null, { status: 403 })
-      return env.EVENT.getByName('encuentro-2026').fetch(request)
-    }
-    if (url.pathname !== '/live') return handleRequest(request)
-    if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
-      return new Response('WebSocket required', { status: 426 })
-    if (request.headers.get('Origin') !== url.origin)
-      return new Response('Invalid origin', { status: 403 })
-    return env.EVENT.getByName('encuentro-2026').fetch(request)
+    const isEventDomain = url.hostname === eventDomain || url.hostname === eventAlias
+    const secure = url.protocol === 'https:'
+    const response = await route(request, env, url)
+    if (!isEventDomain || !secure || response.status === 101) return response
+    const result = new Response(response.body, response)
+    result.headers.set('Strict-Transport-Security', 'max-age=63072000')
+    return result
   },
+}
+
+function route(request, env, url) {
+  if (url.hostname === eventAlias) {
+    url.protocol = 'https:'
+    url.hostname = eventDomain
+    url.port = ''
+    return Response.redirect(url, 308)
+  }
+  if (url.pathname === pollPath) return pollRequest(request, env)
+  const media = tourAsset(url.pathname, request, env.TOUR)
+  if (media) return media
+  if (url.pathname === '/directo' && request.method === 'GET')
+    return env.EVENT.getByName('encuentro-2026').fetch(request)
+  if (url.pathname === '/invitation' || url.pathname === '/sorteos/participar') {
+    const raffle = url.pathname === '/sorteos/participar'
+    if (raffle && request.method === 'GET') return raffleCsrfToken(request, url)
+    const size = Number(request.headers.get('content-length'))
+    if (
+      request.method !== 'POST' ||
+      request.headers.get('Origin') !== url.origin ||
+      request.headers.get('content-type') !== 'application/json' ||
+      !(size > 0 && size <= (raffle ? 1600 : 160))
+    )
+      return new Response(null, { status: 403 })
+    if (raffle && !validRaffleCsrf(request, url))
+      return Response.json({ refreshToken: true }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+    return env.EVENT.getByName('encuentro-2026').fetch(request)
+  }
+  const chatRoom = url.pathname === participantChatPath
+    ? 'participantes-2026'
+    : url.pathname === spectatorChatPath
+      ? 'espectadores-2026'
+      : null
+  if (!chatRoom && url.pathname !== '/live' && url.pathname !== '/sorteos/live')
+    return handleRequest(request, {
+      adminAllowed: hostNetworkAllowed(request, env),
+      publicRaffle: () => env.EVENT.getByName('encuentro-2026').publicRaffle().catch(() => null),
+    })
+  if (
+    request.method !== 'GET' ||
+    request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
+  )
+    return new Response('WebSocket required', { status: 426 })
+  if (request.headers.get('Origin') !== url.origin)
+    return new Response('Invalid origin', { status: 403 })
+  if (chatRoom) return env.CHAT.getByName(chatRoom).fetch(request)
+  return env.EVENT.getByName('encuentro-2026').fetch(request)
 }
 
 function deliver(socket, data) {
@@ -46,18 +93,28 @@ function deliver(socket, data) {
   }
 }
 
+function forAudience(packet) {
+  return packet.raffle?.preview ? { ...packet, raffle: null } : packet
+}
+
 export class EventRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
     this.limits = new WeakMap()
+    this.pending = new PendingJoins()
     this.sessions = new Map()
     this.invitations = new Invitations(ctx.storage.sql)
+    this.hostAttempts = new HostAttempts(ctx.storage.sql)
+    this.raffles = new Raffles(ctx.storage.sql)
+    this.raffleAccess = new RaffleAccess(ctx.storage.sql, this.raffles)
     for (const socket of ctx.getWebSockets()) {
+      if (socket.readyState !== WebSocket.OPEN) continue
       const user = socket.deserializeAttachment()
+      if (user?.audience) continue
       if (user?.authorized && user.expires > Date.now()) {
         if (user.host) user.avatar = moderator.avatar
         this.sessions.set(socket, user)
-      } else if (user) socket.close(4001, 'Invitation required')
+      } else socket.close(4001, 'Invitation required')
     }
     ctx.blockConcurrencyWhile(async () => {
       this.state = restore(await ctx.storage.get('stage'))
@@ -65,8 +122,59 @@ export class EventRoom extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
+  checkHost(network, key) {
+    return this.hostAttempts.check(network, key, this.env.HOST_KEY)
+  }
+
+  async participantChatMember({ key, ticket }, network, hostAllowed) {
+    if (key !== undefined) {
+      if (!hostAllowed) return null
+      const { ok, retryAfter } = this.checkHost(network, key)
+      if (retryAfter) return { retryAfter }
+      return ok
+        ? { id: 'moderator', name: moderator.name, expires: Number.MAX_SAFE_INTEGER }
+        : null
+    }
+    const person = await this.invitations.lookup(ticket)
+    if (!person || person.screen || person.spectator) return null
+    return { id: person.id, name: person.name, expires: person.expires }
+  }
+
+  async spectatorChatMember(cookie) {
+    const session = await this.raffleAccess.session(cookie)
+    if (!session) return null
+    const entry = this.raffles.entry(session.participant)
+    if (!entry) return null
+    return {
+      id: session.participant,
+      name: 'Espectador N.º ' + String(entry.number).padStart(2, '0'),
+      expires: session.expires,
+    }
+  }
+
   async fetch(request) {
-    if (new URL(request.url).pathname === '/directo')
+    if (new URL(request.url).pathname === pollPath) {
+      this.poll ??= new SchedulePoll(this.ctx.storage.sql)
+      return this.poll.handle(request, this.env, (key) =>
+        hostNetworkAllowed(request, this.env)
+          ? this.env.EVENT.getByName('encuentro-2026').checkHost(clientNetwork(request), key)
+          : { ok: false },
+      )
+    }
+    const { pathname } = new URL(request.url)
+    if (pathname === '/sorteos/participar')
+      return this.raffleAccess.handle(request, this.env, this.ctx.storage, (hostsOnly) =>
+        this.publishRaffle(null, hostsOnly),
+      )
+    if (pathname === '/sorteos/live') {
+      const [client, server] = Object.values(new WebSocketPair())
+      this.ctx.acceptWebSocket(server, ['raffle'])
+      server.serializeAttachment({ audience: true })
+      this.publishRaffle(server)
+      deliver(server, { type: 'sponsors', brands: this.publicBrands() })
+      return new Response(null, { status: 101, webSocket: client })
+    }
+    if (pathname === '/directo')
       return Response.json(
         { url: this.state.youtube },
         { headers: { 'Cache-Control': 'no-store' } },
@@ -76,7 +184,11 @@ export class EventRoom extends DurableObject {
       const ticket = await this.invitations.lookup(body?.ticket)
       return Response.json(
         ticket && !ticket.screen && !ticket.spectator
-          ? { name: ticket.name, avatar: ticket.avatar, bio: this.invitations.getBio(ticket.id) }
+          ? {
+              name: ticket.name,
+              avatar: ticket.avatar,
+              bio: this.invitations.getBio(ticket.id),
+            }
           : null,
         {
           status: ticket && !ticket.screen && !ticket.spectator ? 200 : 403,
@@ -84,10 +196,52 @@ export class EventRoom extends DurableObject {
         },
       )
     }
-    if (this.sessions.size >= 100) return new Response('Room full', { status: 503 })
+    const network = clientNetwork(request)
+    if (this.sessions.size >= 100 || !this.pending.hasRoom(network))
+      return new Response('Room full', { status: 503 })
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server)
+    this.pending.track(server, network, hostNetworkAllowed(request, this.env))
     return new Response(null, { status: 101, webSocket: client })
+  }
+
+  rafflePacket() {
+    return {
+      type: 'raffle',
+      raffle: this.raffles.active(),
+      registration: this.raffles.registration(),
+      now: Date.now(),
+    }
+  }
+
+  publicBrands() {
+    return this.state.sponsorsVisible ? sponsors : null
+  }
+
+  publicRaffle() {
+    return { ...forAudience(this.rafflePacket()), brands: this.publicBrands() }
+  }
+
+  publishRaffle(only, hostsOnly = false) {
+    const packet = this.rafflePacket()
+    // A rehearsal is visible in the presentation, never announced to the public.
+    const audiencePacket = forAudience(packet)
+    if (only && !this.sessions.has(only)) return deliver(only, audiencePacket)
+    if (!only && !hostsOnly) {
+      for (const peer of this.ctx.getWebSockets('raffle')) deliver(peer, audiencePacket)
+    }
+    let hostPacket
+    for (const [peer, user] of this.sessions) {
+      if ((only && only !== peer) || (hostsOnly && !user.host)) continue
+      if (user.host)
+        hostPacket ??= {
+          ...packet,
+          catalog: this.raffles.catalog(),
+          usage: this.raffleAccess.codes.usage(),
+          mailReady: !!this.env.RESEND_API_KEY || this.env.RAFFLE_LOCAL_CODES === '1',
+        }
+      deliver(peer, user.host ? hostPacket : packet)
+    }
   }
 
   presence({ only, handChanged } = {}) {
@@ -135,7 +289,11 @@ export class EventRoom extends DurableObject {
     const packet = snapshot(this.state, '', Date.now())
     for (const [peer, other] of this.sessions) {
       if (onlyId && other.id !== onlyId) continue
-      deliver(peer, { ...packet, mine: ballots[other.id] || [], picks: answers[other.id] || [] })
+      deliver(peer, {
+        ...packet,
+        mine: ballots[other.id] || [],
+        picks: answers[other.id] || [],
+      })
     }
   }
 
@@ -143,13 +301,20 @@ export class EventRoom extends DurableObject {
   async alarm() {
     const start = this.state.roundStart
     if (start === null) return
-    if (Date.now() < start + roundMs) return this.ctx.storage.setAlarm(start + roundMs)
+    const end = start + roundDuration(this.state)
+    if (Date.now() < end) return this.ctx.storage.setAlarm(end)
     this.broadcast()
   }
 
-  async join(ws, msg) {
-    const host = !!msg.key && hostMatches(msg.key, this.env.HOST_KEY)
-    if (msg.key && !host) return ws.close(4003, 'Invalid key')
+  async join(ws, msg, attempt) {
+    const reject = (code, reason) => this.pending.reject(ws, code, reason)
+    const host = msg.key !== undefined
+    if (host) {
+      if (!attempt.hostAllowed) return reject(4003, 'Invalid key')
+      const { ok, retryAfter } = this.checkHost(attempt.network, msg.key)
+      if (retryAfter) return reject(4029, 'Too many key attempts')
+      if (!ok) return reject(4003, 'Invalid key')
+    }
     const ticket = host ? null : await this.invitations.lookup(msg.ticket)
     if (
       !host &&
@@ -158,8 +323,12 @@ export class EventRoom extends DurableObject {
         ticket.spectator !== !!msg.spectator ||
         (!ticket.screen && !ticket.spectator && msg.ready !== true))
     )
-      return ws.close(4001, 'Invitation required')
-    if (this.sessions.size >= 100) return ws.close(1013, 'Room full')
+      return reject(4001, 'Invitation required')
+    if (this.sessions.size >= 100) return reject(1013, 'Room full')
+    const bio = msg.bio === undefined ? undefined : biography(msg.bio)
+    if (msg.bio !== undefined && bio === undefined)
+      return reject(1008, 'Invalid biography')
+    if (!this.pending.complete(ws, attempt)) return reject(4008, 'Join timed out')
     const user = {
       authorized: true,
       expires: ticket?.expires ?? Number.MAX_SAFE_INTEGER,
@@ -174,9 +343,7 @@ export class EventRoom extends DurableObject {
     }
     if (!user.screen && !user.spectator) {
       user.bio = this.invitations.getBio(user.id)
-      if (msg.bio !== undefined) {
-        const bio = biography(msg.bio)
-        if (bio === undefined) return ws.close(1008, 'Invalid biography')
+      if (bio !== undefined) {
         if (bio !== user.bio) this.saveBio(user.id, bio)
         user.bio = bio
       }
@@ -184,6 +351,8 @@ export class EventRoom extends DurableObject {
     this.update(ws, user)
     deliver(ws, { type: 'welcome', host, tag: user.tag, name: user.name, avatar: user.avatar })
     deliver(ws, snapshot(this.state, user.id, Date.now()))
+    this.publishRaffle(ws)
+    if (host || this.state.sponsorsVisible) deliver(ws, { type: 'sponsors', brands: sponsors })
     if (!user.screen) this.presence({ only: user.spectator ? ws : undefined })
   }
 
@@ -221,10 +390,22 @@ export class EventRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
+    if (ws.readyState !== WebSocket.OPEN) return
     const user = this.sessions.get(ws)
+    if (!user && ws.deserializeAttachment()?.audience) return ws.close(1008, 'Read only')
     if (typeof raw !== 'string' || raw.length > (user?.host ? 48000 : 1600))
-      return ws.close(1009, 'Invalid packet')
+      return this.pending.reject(ws, 1009, 'Invalid packet')
+    const msg = parsePacket(raw)
+    if (!msg) return this.pending.reject(ws, 1008, 'Invalid packet')
+    if (!user) {
+      if (msg.type !== 'join' || !validJoin(msg))
+        return this.pending.reject(ws, 1008, 'Valid join required')
+      const attempt = this.pending.begin(ws)
+      if (!attempt) return this.pending.reject(ws, 1008, 'Join already attempted')
+      return this.join(ws, msg, attempt)
+    }
     const now = Date.now()
+    if (user.expires <= now) return ws.close(4001, 'Invitation expired')
     const budget = this.limits.get(ws) ?? { since: now, count: 0, cursor: 0, vote: 0 }
     if (now - budget.since >= 1000) {
       budget.since = now
@@ -232,19 +413,32 @@ export class EventRoom extends DurableObject {
     }
     this.limits.set(ws, budget)
     if (++budget.count > 35) return ws.close(1008, 'Too many messages')
-    let msg
-    try {
-      msg = JSON.parse(raw)
-    } catch {
+    const command = liveCommand(msg, user)
+    if (command === 'invalid') return ws.close(1008, 'Invalid command')
+    if (command === 'forbidden') return
+    if (msg.type === 'raffle') {
+      const error =
+        msg.action === 'launch' &&
+        questionAt(this.state.roundStart, now, roundDuration(this.state)) !== -1
+          ? 'Espera a que termine la ronda de preguntas.'
+          : this.ctx.storage.transactionSync(() =>
+              this.raffles.manage(msg, this.state.preview, now),
+            )
+      if (error) return deliver(ws, { type: 'raffleError', error })
+      this.publishRaffle(null, ['create', 'edit'].includes(msg.action))
+      if (msg.requestId) deliver(ws, { type: 'raffleAck', requestId: msg.requestId })
       return
     }
-    if (!msg || typeof msg.type !== 'string') return
-    if (!user) return msg.type === 'join' ? this.join(ws, msg) : ws.close(1008, 'Join first')
-    if (user.expires <= now) return ws.close(4001, 'Invitation expired')
-    if (user.screen || user.spectator) return
+    if (
+      user.host &&
+      ['startRound', 'slide', 'question', 'tierList'].includes(msg.type) &&
+      this.raffles.active()
+    )
+      return deliver(ws, { type: 'error', text: 'Termina primero el sorteo.' })
     if (msg.type === 'bio') {
       const bio = biography(msg.bio)
-      if (bio === undefined) return deliver(ws, { type: 'error', text: 'Revisa la biografía.' })
+      if (bio === undefined)
+        return deliver(ws, { type: 'error', text: 'Revisa la biografía.' })
       if (bio === user.bio) return
       if (now - (budget.bio || 0) < 1000)
         return deliver(ws, {
@@ -312,17 +506,36 @@ export class EventRoom extends DurableObject {
     }
     const next = transition(this.state, msg, user, now)
     if (!next) {
+      if (user.host && msg.type === 'content') {
+        return deliver(ws, {
+          type: 'contentResult',
+          id: msg.id,
+          error: msg.contentRevision === this.state.contentRevision
+            ? 'Revisa los campos antes de guardar.'
+            : 'El contenido cambió en otra sesión. Revisa la versión actual.',
+        })
+      }
       if (user.host || msg.type === 'vote' || quick)
         deliver(ws, snapshot(this.state, user.id, now))
       return
     }
     const { storage } = this.ctx
     const writes = [storage.put('stage', next)]
-    if (msg.type === 'startRound') writes.push(storage.setAlarm(next.roundStart + roundMs))
+    if (msg.type === 'startRound')
+      writes.push(storage.setAlarm(next.roundStart + roundDuration(next)))
     const clear = msg.type === 'reset' || msg.type === 'goLive'
+    if (msg.type === 'goLive') storage.transactionSync(() => this.raffles.endRehearsal())
     if (clear && this.state.roundStart !== null) writes.push(storage.deleteAlarm())
     await Promise.all(writes)
     this.state = next
+    if (msg.type === 'sponsors') {
+      // Authenticated hosts already have the private preview. Send the artwork
+      // to the audience only on publication, and clear it when unpublished.
+      const packet = { type: 'sponsors', brands: next.sponsorsVisible ? sponsors : null }
+      for (const peer of this.ctx.getWebSockets('raffle')) deliver(peer, packet)
+      for (const [peer, person] of this.sessions) if (!person.host) deliver(peer, packet)
+    }
+    if (msg.type === 'goLive') this.publishRaffle()
     if (msg.type === 'speaker' || clear) {
       for (const [peer, other] of this.sessions)
         if (
@@ -333,9 +546,11 @@ export class EventRoom extends DurableObject {
       this.presence()
     }
     this.broadcast(quick ? user.id : undefined)
+    if (msg.type === 'content') deliver(ws, { type: 'contentResult', id: msg.id })
   }
 
   webSocketClose(ws) {
+    this.pending.remove(ws)
     const user = this.sessions.get(ws)
     if (this.sessions.delete(ws) && !user.screen && !user.spectator) this.presence()
   }

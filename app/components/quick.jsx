@@ -1,16 +1,17 @@
-import { quickQuestions, quickSlide, questionMs } from '../../src/agenda'
+import { quickSlide, questionMs } from '../../src/agenda'
+import { roundContent } from '../../src/state'
 import { Icon, pad } from './shared'
 
 const total = (counts) => counts.reduce((sum, count) => sum + count, 0)
 const letter = (index) => String.fromCharCode(65 + index)
 const countLabel = (n) => n + (n === 1 ? ' voto' : ' votos')
 
-function Breakdown({ index, counts }) {
+function Breakdown({ options, counts }) {
   const sum = total(counts)
   const high = Math.max(...counts)
   return (
     <div className="breakdown">
-      {quickQuestions[index].options.map((option, i) => (
+      {options.map((option, i) => (
         <div className={'score' + (high && counts[i] === high ? ' best' : '')} key={option}>
           <span>{option}</span>
           <span className="track">
@@ -24,6 +25,7 @@ function Breakdown({ index, counts }) {
 }
 
 export function QuickStage({ room: { state, round, results } }) {
+  const questions = roundContent(state)
   if (!round && !results)
     return (
       <>
@@ -35,7 +37,7 @@ export function QuickStage({ room: { state, round, results } }) {
             <b>rápidas</b>
           </h1>
           <p>
-            {quickQuestions.length} preguntas · {questionMs / 1000} s por pregunta
+            {questions.length} {questions.length === 1 ? 'pregunta' : 'preguntas'} · {questionMs / 1000} s por pregunta
           </p>
         </div>
       </>
@@ -47,16 +49,18 @@ export function QuickStage({ room: { state, round, results } }) {
         <h1>Contando votos…</h1>
       </div>
     )
-  const question = quickQuestions[index]
+  const question = questions[index]
   return (
     <div className={'quickBoard' + (results ? ' final' : '')}>
       <div className="kicker">
-        {results ? 'Resultados' : 'Pregunta'} {pad(index + 1)} / {pad(quickQuestions.length)}
+        {results ? 'Resultados' : 'Pregunta'} {pad(index + 1)} / {pad(questions.length)}
         {results && <span>· {countLabel(total(results[index]))}</span>}
       </div>
-      <h1>{question.title}</h1>
+      <h1 className={question.title.length > 48 ? 'longQuestion' : undefined}>
+        {question.title}
+      </h1>
       {results ? (
-        <Breakdown counts={results[index]} index={index} />
+        <Breakdown counts={results[index]} options={question.options} />
       ) : (
         <>
           <div className="quickLabels">
@@ -89,6 +93,7 @@ export function QuickStage({ room: { state, round, results } }) {
 
 export function QuickPanel({ room, open }) {
   const { host, state, send, command, status, results, round, picks } = room
+  const questions = roundContent(state)
   if (results)
     return (
       <section className="panel quickPanel">
@@ -98,7 +103,7 @@ export function QuickPanel({ room, open }) {
             ? 'Elige qué pregunta mostrar en pantalla.'
             : 'Abre cada pregunta para ver los votos.'}
         </p>
-        {quickQuestions.map(({ title }, i) => {
+        {questions.map(({ title, options }, i) => {
           const label = (
             <>
               <span>{title}</span>
@@ -108,16 +113,16 @@ export function QuickPanel({ room, open }) {
           return host ? (
             <button
               className="review"
-              key={title}
+              key={i}
               aria-pressed={state.questions[quickSlide] === i}
               onClick={() => command('question', { index: i })}
             >
               {label}
             </button>
           ) : (
-            <details key={title}>
+            <details key={i}>
               <summary className="review">{label}</summary>
-              <Breakdown index={i} counts={results[i]} />
+              <Breakdown options={options} counts={results[i]} />
             </details>
           )
         })}
@@ -138,10 +143,15 @@ export function QuickPanel({ room, open }) {
           siguiente. Al final verás los votos de la sala.
         </p>
         {host ? (
-          <button className="primary" id="startRound" onClick={() => command('startRound')}>
-            <Icon name="play" />
-            Iniciar ronda
-          </button>
+          <>
+            <button className="primary" id="startRound" onClick={() => command('startRound')}>
+              <Icon name="play" />
+              Iniciar ronda
+            </button>
+            <button className="ghost replay" onClick={() => open('content')}>
+              Editar preguntas
+            </button>
+          </>
         ) : (
           <b>La ronda empezará en breve.</b>
         )}
@@ -154,13 +164,13 @@ export function QuickPanel({ room, open }) {
         Contando votos…
       </section>
     )
-  const { title, options } = quickQuestions[index]
+  const { title, options } = questions[index]
   const selected = picks[index]
   return (
     <section className="panel quickPanel" data-round={index}>
       <div className="spread">
         <span>
-          Pregunta {index + 1} de {quickQuestions.length}
+          Pregunta {index + 1} de {questions.length}
         </span>
         <b className="active mono" role="timer">
           {seconds} s

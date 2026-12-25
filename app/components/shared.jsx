@@ -1,4 +1,5 @@
 const paths = {
+  wheel: 'M12 2a10 10 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0M12 2v7m0 6v7M2 12h7m6 0h7M5 5l5 5m4 4 5 5M5 19l5-5m4-4 5-5',
   confetti:
     'M3 21 7 8l9 9-13 4ZM6 13l5 5M5 17l2 2M11 7l1-4m2 7q4 0 4-4t4-3M17 13l4-1M16 2v1M21 17v1M3 5h1',
   edit: 'M15 5l4 4M4 20l4-1L21 6l-4-4L4 15z',
