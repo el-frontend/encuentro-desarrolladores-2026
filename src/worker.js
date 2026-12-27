@@ -251,7 +251,7 @@ export class EventRoom extends DurableObject {
     }
   }
 
-  presence({ only, handChanged } = {}) {
+  presence({ only, handChanged, hostsOnly } = {}) {
     const unique = new Map()
     for (const user of this.sessions.values()) {
       if (!user.screen && !user.spectator && (!unique.has(user.id) || user.hand))
@@ -267,15 +267,18 @@ export class EventRoom extends DurableObject {
     }))
     const profiles = roster.map(({ name, avatar, host, bio }) => ({ name, avatar, host, bio }))
     const count = roster.length
+    let speakerStats
     for (const [ws, user] of this.sessions) {
-      if (user.screen || (only && ws !== only)) continue
+      if (user.screen || (only && ws !== only) || (hostsOnly && !user.host)) continue
       if (handChanged && !user.host && ws !== handChanged) continue
+      if (user.host) speakerStats ??= this.invitations.speakerStats()
       deliver(ws, {
         type: 'presence',
         count,
         hand: user.hand,
         bio: user.bio,
         roster: user.host ? roster : profiles,
+        ...(user.host && { speakerStats }),
       })
     }
   }
@@ -360,6 +363,7 @@ export class EventRoom extends DurableObject {
       avatar: host ? moderator.avatar : ticket.avatar,
     }
     if (!user.screen && !user.spectator) {
+      if (!host) this.invitations.recordJoin(user.id)
       user.bio = this.invitations.getBio(user.id)
       if (bio !== undefined) {
         if (bio !== user.bio) this.saveBio(user.id, bio)
@@ -395,6 +399,7 @@ export class EventRoom extends DurableObject {
         spectator,
       )
       if (readOnly) return reply({ ticket: entries[0].ticket })
+      this.presence({ hostsOnly: true })
       const { sent, error } = await sendInvitations(this.env.RESEND_API_KEY, entries)
       reply({
         error,
@@ -434,6 +439,14 @@ export class EventRoom extends DurableObject {
     const command = liveCommand(msg, user)
     if (command === 'invalid') return ws.close(1008, 'Invalid command')
     if (command === 'forbidden') return
+    if (msg.type === 'dashboardDetails') {
+      const { section, page } = msg
+      const size = 25
+      const rows = section === 'registrations'
+        ? this.raffles.registrationsPage(page, size)
+        : this.invitations.speakersPage(page, size)
+      return deliver(ws, { type: 'dashboardDetails', section, page, rows: rows.slice(0, size), more: rows.length > size })
+    }
     if (msg.type === 'raffle') {
       const error =
         msg.action === 'launch' &&

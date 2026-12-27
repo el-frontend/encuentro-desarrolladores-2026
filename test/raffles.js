@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import WebSocket from 'ws'
 import { chromium } from 'playwright'
-import { localOnly } from './access.js'
+import { localOnly, manage, returnToRoom } from './access.js'
 import { participantChatPath, spectatorChatPath } from '../src/chat.js'
 
 localOnly()
@@ -70,7 +70,8 @@ try {
   await host.click('#login')
   await host.fill('#key', key)
   await host.click('#auth button')
-  await host.click('#window')
+  await manage(host, 'Directo')
+  await button(host, 'Pantalla limpia para OBS').click()
   await host.click('#screenLink button')
   const screenLink = await host.locator('#personalLink').inputValue()
   await screen.goto(screenLink)
@@ -90,6 +91,7 @@ try {
   const screenTicket = new URLSearchParams(new URL(screenLink).hash.slice(1)).get('pantalla')
   assert.ok(screenTicket)
   assert.equal(await deniedChat(participantChatPath, { ticket: screenTicket }), 4001)
+  await host.getByRole('link', { name: 'Ponentes', exact: true }).click()
   await host.click('#inviteButton')
   await host.fill('#inviteName', 'Invitada del chat')
   await host.fill('#inviteEmail', 'invitada@example.com')
@@ -100,8 +102,11 @@ try {
   await participant.check('#ready')
   await participant.click('#join')
   await host.click('#close')
+  await returnToRoom(host)
   const participantChat = participant.getByRole('region', { name: 'Chat de participantes' })
   const hostChat = host.getByRole('region', { name: 'Chat de participantes' })
+  for (const tab of [participant, host])
+    await tab.getByRole('button', { name: /Abrir chat de participantes/ }).click()
   async function sendChat(section, text) {
     const input = section.getByRole('textbox', { name: 'Mensaje' })
     await input.fill(text)
@@ -114,7 +119,9 @@ try {
   await hostChat.getByText(participantText, { exact: true }).waitFor()
   assert.equal(await hostChat.locator('.chatMessage p b').count(), 0)
   await participant.reload()
+  await participant.getByRole('button', { name: /Abrir chat de participantes/ }).click()
   await participantChat.getByText(participantText, { exact: true }).waitFor()
+  await hostChat.getByRole('button', { name: 'Cerrar chat' }).click()
   await shot(participant, 'participant-chat')
   await home.goto(origin)
   await home.getByText('Acceso por invitación').waitFor()
@@ -232,7 +239,6 @@ try {
   await home.reload()
   await home.getByText('Inscripción cerrada').waitFor()
   assert.equal(await home.locator('.sponsorBand').count(), 0)
-  await host.click('#raffles')
   await button(admin, 'Abrir inscripción').click()
   await viewer.locator('#email').waitFor()
   await notice.getByText('Participar').waitFor()
@@ -252,6 +258,11 @@ try {
   const prize = 'Un año de herramientas'
   await create(prize, 2)
   await create('Una camiseta', 1)
+  await admin.getByRole('link', { name: 'Resumen', exact: true }).click()
+  await admin.getByText('Min 20', { exact: true }).waitFor()
+  await admin.getByText('Min 110', { exact: true }).waitFor()
+  await shot(admin, 'dashboard')
+  await admin.getByRole('link', { name: 'Sorteos', exact: true }).click()
   const first = admin.locator('.draft').filter({ hasText: prize })
   assert.ok(await button(first, 'Ensayar').isDisabled())
   await button(first, 'Editar').click()
@@ -284,6 +295,8 @@ try {
   await another.locator('.myTicket').getByText('N.º 02').waitFor()
   const viewerChat = viewer.getByRole('region', { name: 'Chat de espectadores' })
   const anotherChat = another.getByRole('region', { name: 'Chat de espectadores' })
+  for (const tab of [viewer, another])
+    await tab.getByRole('button', { name: /Abrir chat de espectadores/ }).click()
   const viewerText = 'Saludos desde la sala de espectadores'
   await sendChat(viewerChat, viewerText)
   await anotherChat.getByText(viewerText, { exact: true }).waitFor()
@@ -291,9 +304,16 @@ try {
   assert.equal(await anotherChat.getByText(participantText, { exact: true }).count(), 0)
   assert.equal(await participantChat.getByText(viewerText, { exact: true }).count(), 0)
   await another.reload()
+  await another.getByRole('button', { name: /Abrir chat de espectadores/ }).click()
   await anotherChat.getByText(viewerText, { exact: true }).waitFor()
   await shot(viewer, 'spectator-chat')
+  for (const chat of [viewerChat, anotherChat])
+    await chat.getByRole('button', { name: 'Cerrar chat' }).click()
   await admin.getByText('2 participantes', { exact: true }).waitFor()
+  await admin.getByRole('link', { name: 'Ver lista de inscritos' }).click()
+  await admin.getByText('lucia@example.com', { exact: true }).waitFor()
+  await admin.getByText('diego@example.com', { exact: true }).waitFor()
+  await admin.getByRole('link', { name: 'Sorteos', exact: true }).click()
   assert.equal(
     (await api(viewer, { action: 'code', email: 'third@example.com' })).status(),
     429,
@@ -305,12 +325,25 @@ try {
   await button(first, 'Confirmar ensayo').click()
   await screen.locator('.rolling').waitFor()
   assert.equal(await another.locator('.rolling').count(), 0)
-  await host.click('#close')
   await host.click('#goLive')
   await button(host, 'Empezar en directo').click()
   await host.locator('.previewNotice').waitFor({ state: 'detached' })
   await button(first, 'Lanzar').waitFor()
-  await host.click('#raffles')
+  assert.equal(await host.locator('.raffleReminder').count(), 0)
+  await host.evaluate(() => {
+    window.realTime = Date.now
+    Date.now = () => window.realTime() + 20 * 60_000
+  })
+  const reminder = host.locator('.raffleReminder')
+  await reminder.getByText(prize, { exact: false }).waitFor()
+  assert.equal(await viewer.locator('.raffleReminder').count(), 0)
+  await button(reminder, 'En 5 minutos').click()
+  await reminder.waitFor({ state: 'detached' })
+  await host.evaluate(() => {
+    Date.now = window.realTime
+    delete window.realTime
+  })
+  await manage(host, 'Sorteos')
   const mirror = host.locator('.draft').filter({ hasText: prize })
   await button(first, 'Lanzar').click()
   await button(mirror, 'Lanzar').click()

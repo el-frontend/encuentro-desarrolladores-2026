@@ -1,0 +1,217 @@
+.dashboard {
+  min-height: 100dvh;
+}
+.dashboardHeader {
+  max-width: 1360px;
+  margin: auto;
+}
+.dashboard .brand {
+  color: inherit;
+  text-decoration: none;
+}
+.dashboardLayout,
+.dashboardLogin {
+  width: min(1320px, 94%);
+  margin: 32px auto 0;
+  padding-bottom: 92px;
+}
+.dashboardLayout {
+  display: grid;
+  grid-template-columns: minmax(155px, 205px) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 42px);
+  align-items: start;
+}
+.dashboardLogin {
+  display: block;
+}
+.dashboardLogin form {
+  width: min(100%, 430px);
+  margin: 11vh auto;
+}
+.dashboardTitle {
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 20px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.dashboard h1 {
+  margin: 0;
+  font: clamp(32px, 5vw, 62px) / 1 Display;
+}
+.dashboardTitle span {
+  color: #ffb183;
+}
+.dashboardNav {
+  display: grid;
+  justify-content: stretch;
+  gap: 4px;
+  margin: 0;
+}
+.dashboardNav a,
+.dashboardRoomLink {
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--paper);
+  text-decoration: none;
+}
+.dashboardNav a:hover,
+.dashboardRoomLink:hover {
+  background: #302620;
+}
+.dashboardNav a[aria-current] {
+  color: #ffd0b5;
+  background: #3b261b;
+  box-shadow: inset 3px 0 #ff9f6a;
+  font-weight: bold;
+}
+.dashboardStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.dashboardCard {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 22px);
+  background: #1c1c20;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.dashboardCard h2 {
+  margin: 0;
+  font-size: clamp(16px, 2vw, 22px);
+}
+.dashboardStats section {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+}
+.dashboardStats section > strong {
+  color: var(--paper);
+  font: clamp(35px, 5vw, 56px) / 1 Display;
+}
+.dashboardStats section > span,
+.drawPlan li > :last-child,
+.dashboardPeople summary small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.dashboardCard a,
+.dashboardBoard a:not(.primary) {
+  color: #ffb183;
+}
+.drawPlan > .spread {
+  flex-wrap: wrap;
+}
+.drawPlan ol,
+.dashboardPeople {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.drawPlan li,
+.dashboardPeople > li + li {
+  border-top: 1px solid var(--line);
+}
+.drawPlan li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 0;
+}
+.planMinute {
+  color: #ffb183;
+  font: 14px Mono;
+}
+.dashboardRegistration,
+.dashboardPeople summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.dashboardRegistration b {
+  flex: none;
+}
+.dashboardPeople summary {
+  cursor: pointer;
+}
+.dashboardPeople summary small {
+  display: block;
+  margin-top: 2px;
+}
+.dashboardPeople dl {
+  margin: 0 0 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+}
+.dashboardPeople dt {
+  color: var(--muted);
+}
+.dashboardPeople dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dashboardPagination,
+.dashboardActions {
+  margin-top: 14px;
+}
+.dashboardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboardInvite {
+  margin-bottom: 12px;
+}
+.dashboardCard .visitorResults {
+  margin-top: 0;
+}
+.dashboardCard .pollBar progress {
+  width: 100%;
+  accent-color: var(--orange);
+}
+.drawAdmin .suggestedDraw {
+  padding-inline: 10px;
+  border-inline-start: 2px solid #ff9f6a;
+  background: #281d19;
+}
+@media (max-width: 760px) {
+  .dashboardLayout {
+    display: block;
+    margin-top: 14px;
+  }
+  .dashboardNav {
+    display: flex;
+    justify-content: start;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+    padding-bottom: 5px;
+  }
+  .dashboardNav a {
+    flex: none;
+  }
+}
+@media (max-width: 540px) {
+  .dashboardStats {
+    grid-template-columns: 1fr;
+  }
+  .dashboardHeader .brand {
+    font-size: 0;
+  }
+  .dashboardHeader button {
+    width: auto;
+    padding: 0 9px;
+  }
+  .dashboardPeople dl {
+    grid-template-columns: 1fr;
+  }
+  .dashboardPeople dd {
+    margin-bottom: 4px;
+  }
+}

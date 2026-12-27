@@ -36,7 +36,10 @@ async function batch() {
   const invitations = new Invitations({
     exec(sql, ...params) {
       const stmt = db.prepare(sql)
-      if (/^SELECT/.test(sql)) return { toArray: () => stmt.all(...params) }
+      if (stmt.columns().length) return {
+        toArray: () => stmt.all(...params),
+        one: () => stmt.get(...params),
+      }
       return stmt.run(...params)
     },
   })
@@ -64,6 +67,25 @@ test('Tickets are private, expire, remain stable on retry and identify one voter
   db.exec('UPDATE invitations SET expires=0')
   assert.equal(await invitations.lookup(first.ticket), undefined)
   db.close()
+})
+
+test('The moderator directory lists one record per invited speaker with contact and attendance', async (t) => {
+  const { db, invitations, entries, key } = await batch()
+  t.after(() => db.close())
+  const [person] = entries
+  await invitations.create([person], key, crypto.randomUUID())
+  await invitations.create([null], key, crypto.randomUUID(), true)
+  invitations.saveBio(person.id, 'Desarrollo aplicaciones')
+  invitations.recordJoin(person.id, 1234)
+  assert.equal(invitations.speakerStats().invited, 2)
+  assert.equal(invitations.speakerStats().joined, 1)
+  const rows = invitations.speakersPage(1, 25)
+  assert.equal(rows.length, 2)
+  const result = rows.find(({ id }) => id === person.id)
+  assert.equal(result.email, person.email)
+  assert.equal(result.joined, 1234)
+  assert.equal(result.bio, 'Desarrollo aplicaciones')
+  assert.equal(invitations.speakersPage(2, 25).length, 0)
 })
 
 test('Resend receives one personal message per address, retry identifiers stay stable and errors stay private', async () => {

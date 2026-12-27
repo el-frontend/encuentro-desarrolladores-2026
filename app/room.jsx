@@ -1,6 +1,7 @@
 import { YouTube } from './components/youtube'
 import { TourButton } from './components/tour'
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { slides, orderFor, durationFor } from '../src/agenda'
 import { activeTier, questionsFor } from '../src/state'
 import { useRoom } from './use-room'
@@ -9,10 +10,11 @@ import { Stage, artwork } from './components/stage'
 import { Panels } from './components/panels'
 import { Dialog } from './components/dialogs'
 import { Lobby } from './components/access'
-import { ContentEditor, sectionForSlide } from './components/content-editor'
+import { LiveChat } from './components/chat'
+import { RaffleReminder } from './components/raffle-reminder'
 
 function Header({
-  room: { host, state, authenticate, setLink, spectator },
+  room: { host, state, authenticate, spectator },
   open,
   present,
   cursors,
@@ -32,19 +34,12 @@ function Header({
       </div>
       <div className="flex">
         <TourButton open={open} />
-        <YouTube url={state.youtube} edit={host ? () => open('youtube') : null} />
+        <YouTube url={state.youtube} />
         {host && (
-          <button
-            id="inviteButton"
-            aria-label="Invitar"
-            onClick={() => {
-              setLink(null)
-              open('invite')
-            }}
-          >
-            <Icon name="people" />
-            <span className="btnLabel">Invitar</span>
-          </button>
+          <Link className="roomDashboard" to="/dashboard" aria-label="Panel de moderación">
+            <Icon name="dashboard" />
+            <span className="btnLabel">Panel de moderación</span>
+          </Link>
         )}
         <button
           id="cursorToggle"
@@ -68,18 +63,6 @@ function Header({
             >
               <Icon name="close" />
             </button>
-            <button
-              id="window"
-              className="ghost"
-              aria-label="Abrir pantalla limpia"
-              onClick={() => {
-                setLink(null)
-                open('screenLink')
-              }}
-            >
-              <Icon name="window" />
-              <span className="btnLabel">Pantalla limpia</span>
-            </button>
           </>
         )}
         <button
@@ -99,7 +82,6 @@ function Header({
 
 function Navigation({
   room: { host, state, command, roster, count, round, send, status, raffle },
-  open,
 }) {
   const { index } = state
   const slideOrder = orderFor(state)
@@ -117,15 +99,6 @@ function Navigation({
         </div>
         {host && (
           <div className="flex">
-            <button
-              id="raffles"
-              aria-label="Sorteos"
-              title="Sorteos"
-              onClick={() => open('raffles')}
-            >
-              <Icon name="wheel" />
-              <span className="btnLabel">Sorteos</span>
-            </button>
             <button
               id="confetti"
               aria-label="Lanzar confeti"
@@ -178,10 +151,6 @@ function Navigation({
             ))}
           </div>
           <div className="help">
-            <button className="ghost contentLink" onClick={() => open('content')}>
-              <Icon name="edit" />
-              Gestionar contenido
-            </button>
             <small>
               <kbd>←</kbd> <kbd>→</kbd> Diapositiva　 <kbd>↑</kbd> <kbd>↓</kbd> Pregunta　{' '}
               <kbd>F</kbd> Presentar
@@ -201,7 +170,6 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
   const { state, host, command, status, round, admitted, raffle } = room
   const [cursors, setCursors] = useState(true)
   const [dialog, setDialog] = useState(null)
-  const [editing, setEditing] = useState(null)
   const [presenting, setPresenting] = useState(false)
   const present = useCallback(() => {
     setPresenting(!presenting)
@@ -211,13 +179,9 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
   const slideOrder = orderFor(state)
   const index = state.index,
     q = state.questions[index]
-  function open(kind) {
-    if (host && (kind === 'content' || kind === 'models'))
-      setEditing(kind === 'models' ? 'tierLists' : sectionForSlide(index))
-    else setDialog(kind)
-  }
+  const open = setDialog
   useEffect(() => {
-    if (screen || !admitted || editing !== null) return
+    if (screen || !admitted) return
     function fullscreen() {
       if (!document.fullscreenElement) setPresenting(false)
     }
@@ -258,7 +222,6 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
     command,
     round,
     admitted,
-    editing,
     raffle,
     slideOrder,
     state,
@@ -277,8 +240,6 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
         )}
       </>
     )
-  if (host && editing !== null)
-    return <ContentEditor room={room} initialSection={editing} back={() => setEditing(null)} />
   const classes = [
     'room',
     !host && 'guest',
@@ -316,10 +277,12 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
           {(!screen || room.now > 0) && (
             <Stage room={room} screen={screen || spectator} cursors={cursors} />
           )}
-          {!screen && !spectator && <Navigation room={room} open={open} />}
+          {!screen && !spectator && <Navigation room={room} />}
         </div>
         {!screen && <Panels room={room} open={open} />}
       </main>
+      {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+      {host && <RaffleReminder room={room} />}
       {presenting && (
         <button id="back" aria-label="Salir de presentación" onClick={present}>
           <Icon name="close" />

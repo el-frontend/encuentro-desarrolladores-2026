@@ -42,6 +42,33 @@ export class Invitations {
       digest TEXT PRIMARY KEY, participant TEXT NOT NULL, name TEXT NOT NULL,
       screen INTEGER NOT NULL, expires INTEGER NOT NULL
     )`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS speaker_contacts (
+      participant TEXT PRIMARY KEY, email TEXT, joined INTEGER
+    )`)
+  }
+
+  recordJoin(id, now = Date.now()) {
+    this.sql.exec(`INSERT INTO speaker_contacts (participant, joined) VALUES (?,?)
+      ON CONFLICT(participant) DO UPDATE SET joined=excluded.joined`, id, now)
+  }
+
+  speakerStats(now = Date.now()) {
+    return this.sql.exec(`SELECT COUNT(DISTINCT invitations.participant) AS invited,
+      COUNT(DISTINCT CASE WHEN joined IS NOT NULL THEN invitations.participant END) AS joined
+      FROM invitations LEFT JOIN speaker_contacts USING (participant)
+      WHERE screen=0 AND expires>?`, now).one()
+  }
+
+  speakersPage(page, size, now = Date.now()) {
+    return this.sql.exec(`WITH latest AS (
+      SELECT MAX(rowid) AS rowid FROM invitations WHERE screen=0 AND expires>? GROUP BY participant
+    ) SELECT i.participant AS id, i.name, i.expires, c.email, c.joined, a.code AS avatar, b.bio
+      FROM latest JOIN invitations i ON i.rowid=latest.rowid
+      LEFT JOIN speaker_contacts c USING (participant)
+      LEFT JOIN avatars a USING (participant)
+      LEFT JOIN biographies b USING (participant)
+      ORDER BY i.name COLLATE NOCASE, i.participant LIMIT ? OFFSET ?`,
+    now, size + 1, (page - 1) * size).toArray()
   }
 
   getBio(id) {
@@ -76,6 +103,7 @@ export class Invitations {
     )
     const now = Date.now()
     this.sql.exec('DELETE FROM invitations WHERE expires <= ?', now)
+    this.sql.exec('DELETE FROM speaker_contacts WHERE participant NOT IN (SELECT participant FROM invitations)')
     this.sql.exec(
       'DELETE FROM avatars WHERE participant NOT IN (SELECT participant FROM invitations)',
     )
@@ -91,7 +119,7 @@ export class Invitations {
     )
     const used = new Set(avatars.values())
     used.add(moderator.avatar)
-    for (const { hash, id, name } of entries) {
+    for (const { hash, id, name, email } of entries) {
       if (name && !avatars.has(id)) {
         let code = crypto.getRandomValues(new Uint16Array(1))[0] & 4095
         while (used.size < 4096 && used.has(code)) code = (code + 1) % 4096
@@ -106,6 +134,8 @@ export class Invitations {
         name ? 0 : spectator ? 2 : 1,
         now + 30 * 86400_000,
       )
+      if (email) this.sql.exec(`INSERT INTO speaker_contacts (participant, email) VALUES (?,?)
+        ON CONFLICT(participant) DO UPDATE SET email=excluded.email`, id, email)
     }
     return entries
   }

@@ -1,5 +1,6 @@
 import { SponsorControls } from './sponsors'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Icon, pad } from './shared'
 import { RaffleCount, RaffleStatus, Reel, Winners } from './raffle'
 
@@ -44,7 +45,7 @@ function Contacts({ item }) {
   )
 }
 
-export function RaffleManager({ room, close }) {
+export function RaffleManager({ room, suggested }) {
   const { raffle, catalog, registration, round, status, manage, raffleError, state, usage } =
     room
   const [pending, setPending] = useState(false)
@@ -58,16 +59,17 @@ export function RaffleManager({ room, close }) {
     if (raffleError || status) return setPending(false)
     if (room.raffleAck !== pending.requestId) return
     setPending(false)
-    if (pending.action === 'launch') {
-      setConfirming(null)
-      close?.()
-    }
+    if (pending.action === 'launch') setConfirming(null)
     if (pending.action === 'create' || pending.action === 'edit') setEditing(null)
-  }, [pending, room.raffleAck, close, raffleError, status])
+  }, [pending, room.raffleAck, raffleError, status])
   useEffect(() => {
     setConfirming(null)
   }, [preview])
   const busy = !!(pending || status || !registration)
+  const loaded = !!registration
+  useEffect(() => {
+    if (loaded && suggested) document.getElementById('draw-' + suggested)?.scrollIntoView({ block: 'nearest' })
+  }, [loaded, suggested])
   function send(action, fields) {
     const requestId = crypto.randomUUID()
     setPending({ action, requestId })
@@ -90,11 +92,7 @@ export function RaffleManager({ room, close }) {
   return (
     <div className="raffleManager">
       <section className="poolControls">
-        {close && (
-          <a href="/admin/sorteos" target="_blank" rel="noopener">
-            Abrir administración de sorteos <Icon name="window" />
-          </a>
-        )}
+        <Link to="/dashboard?seccion=inscritos">Ver lista de inscritos</Link>
         <div className="spread">
           <div>
             <b>{registration.open ? 'Inscripción abierta' : 'Inscripción cerrada'}</b>
@@ -125,16 +123,11 @@ export function RaffleManager({ room, close }) {
         <SponsorControls room={room} />
       </section>
       <section className="drawList">
-        {raffle && !close && (
+        {raffle && (
           <div className="activeDraw">
             <Reel raffle={raffle} />
-            <RafflePanel room={room} />
+            <RafflePanel room={room} showContacts />
           </div>
-        )}
-        {raffle && close && (
-          <p>
-            En pantalla · <b>{raffle.title}</b>
-          </p>
         )}
         {round && <p>Podrás lanzar el sorteo cuando termine la ronda de preguntas.</p>}
         <div className="spread">
@@ -204,7 +197,7 @@ export function RaffleManager({ room, close }) {
           const missing = item.winnerCount - registration.count
           const confirm = confirming?.id === item.id && confirming.version === item.version
           return (
-            <div className="draft" key={item.id}>
+            <div className={'draft' + (item.id === suggested ? ' suggestedDraw' : '')} id={'draw-' + item.id} key={item.id}>
               <b>{item.title}</b>
               <small>{item.description}</small>
               <small>
@@ -276,7 +269,7 @@ export function RaffleManager({ room, close }) {
   )
 }
 
-export function RafflePanel({ room }) {
+export function RafflePanel({ room, showContacts = false }) {
   const { raffle, host, status, catalog, manage, raffleError } = room
   return (
     <section className="panel rafflePanel">
@@ -294,7 +287,7 @@ export function RafflePanel({ room }) {
       ) : (
         !raffle.spinning && (
           <>
-            <Contacts item={catalog.find((item) => item.id === raffle.id)} />
+            {showContacts && <Contacts item={catalog.find((item) => item.id === raffle.id)} />}
             <button
               className="primary"
               disabled={!!status}

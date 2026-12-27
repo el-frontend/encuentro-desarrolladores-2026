@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { Link, Links, Meta, Outlet, Scripts } from 'react-router'
 import { Nonce } from './nonce'
+import { ModerationProvider } from './moderation'
 import './styles.css'
 
 export function meta() {
@@ -29,7 +30,7 @@ export function Layout({ children }) {
   )
 }
 export default function App() {
-  return <Outlet />
+  return <ModerationProvider><Outlet /></ModerationProvider>
 }
 export function ErrorBoundary() {
   return (

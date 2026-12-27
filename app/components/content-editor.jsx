@@ -12,12 +12,6 @@ const sections = [
   })),
 ]
 
-export function sectionForSlide(index) {
-  if (index === 5) return 'tierLists'
-  if (index === quickSlide) return 'quick'
-  return discussionSlides.includes(index) ? index : discussionSlides[0]
-}
-
 function sectionValue(state, id) {
   if (id === 'tierLists') return state.tierLists
   if (id === 'quick') return state.quickQuestions
@@ -171,7 +165,7 @@ function QuickFields({ values, onChange }) {
   )
 }
 
-export function ContentEditor({ room, initialSection = 'tierLists', back }) {
+export function ContentEditor({ room, initialSection = 'tierLists', back, backLabel = 'Volver a la sala' }) {
   const { state, status, contentResult, send } = room
   const [section, select] = useState(initialSection)
   const [drafts, setDrafts] = useState({})
@@ -251,7 +245,7 @@ export function ContentEditor({ room, initialSection = 'tierLists', back }) {
     <>
       <header className="contentHeader">
         <div className="brand">ElFrontend</div>
-        <button className="ghost" onClick={leave} disabled={!!pending}>Volver a la sala</button>
+        <button className="ghost" onClick={leave} disabled={!!pending}>{backLabel}</button>
       </header>
       <main className="contentEditor">
         <h1>Gestionar contenido</h1>

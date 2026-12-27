@@ -2,6 +2,7 @@ import { useRaffle } from './components/raffle'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { initial, snapshot, questionAt, roundDuration } from '../src/state'
 import { questionMs } from '../src/agenda'
+import { useModeration } from './moderation'
 
 function useRoundClock({ state, offset, results }) {
   const start = state.roundStart
@@ -40,6 +41,8 @@ function remember(key, value) {
 }
 
 export function useRoom(screen, spectator, admin = false) {
+  const { key, setKey } = useModeration()
+  const [initialHostKey] = useState(key)
   const [data, setData] = useState(() => ({ ...snapshot(initial(), '', 0), offset: 0 }))
   const round = useRoundClock(data)
   const { raffle, registration, catalog, mailReady, usage, receiveRaffle } = useRaffle()
@@ -48,6 +51,7 @@ export function useRoom(screen, spectator, admin = false) {
   const [raffleAck, setRaffleAck] = useState(null)
   const [contentResult, setContentResult] = useState(null)
   const [presence, setPresence] = useState({ count: 0, roster: [], hand: false })
+  const [dashboardDetails, setDashboardDetails] = useState(null)
   const [status, setStatus] = useState('')
   const [host, setHost] = useState(false)
   const [alias, setAlias] = useState('')
@@ -85,6 +89,7 @@ export function useRoom(screen, spectator, admin = false) {
       setAlias('')
       setMessage('')
       setPresence({ count: 0, roster: [], hand: false })
+      setDashboardDetails(null)
       setStatus(credentials ? 'Conectando a la sala…' : '')
       setAccess(credentials)
       setLink(null)
@@ -94,6 +99,7 @@ export function useRoom(screen, spectator, admin = false) {
 
   function authenticate(value) {
     if (!admin) remember(savedKey, null)
+    if (!value) setKey('')
     enter(value ? { key: value } : null)
   }
 
@@ -106,13 +112,23 @@ export function useRoom(screen, spectator, admin = false) {
   }, [fragment])
 
   useEffect(() => {
-    if (admin) return
+    if (admin) {
+      if (initialHostKey) enter({ key: initialHostKey })
+      return
+    }
     const params = new URLSearchParams(location.hash.slice(1))
     const ticket = params.get(fragment)
     if (ticket === null) {
+      if (!screen && !spectator && initialHostKey) {
+        enter({ key: initialHostKey })
+        return
+      }
       try {
         const saved = sessionStorage.getItem(savedKey)
-        if (saved) enter({ ticket: saved, ready: true })
+        if (saved) {
+          enter({ ticket: saved, ready: true })
+          return
+        }
       } catch {
         /* Open the invitation again if storage is unavailable. */
       }
@@ -150,7 +166,7 @@ export function useRoom(screen, spectator, admin = false) {
           })
       })
     return () => controller.abort()
-  }, [admin, screen, spectator, fragment, savedKey, enter])
+  }, [admin, screen, spectator, fragment, savedKey, enter, initialHostKey])
 
   useEffect(() => {
     if (!access) return
@@ -177,6 +193,7 @@ export function useRoom(screen, spectator, admin = false) {
             // A reconnect must not overwrite a biography edited since the first join.
             delete join.bio
             setHost(packet.host)
+            if (packet.host) setKey(access.key)
             if (access.ticket) {
               remember(savedKey, access.ticket)
               history.replaceState(history.state, '', location.pathname)
@@ -206,6 +223,9 @@ export function useRoom(screen, spectator, admin = false) {
           case 'contentResult':
             setContentResult(packet)
             break
+          case 'dashboardDetails':
+            setDashboardDetails(packet)
+            break
           case 'invitation':
             setLink((prev) => {
               if (!prev?.items) return packet
@@ -222,6 +242,7 @@ export function useRoom(screen, spectator, admin = false) {
               hand: packet.hand,
               roster: packet.roster || [],
               bio: packet.bio || '',
+              speakerStats: packet.speakerStats,
             })
             break
           case 'confetti':
@@ -240,6 +261,7 @@ export function useRoom(screen, spectator, admin = false) {
         socket.current = null
         setBrands(null)
         if (event.code === 4003 || event.code === 4001 || event.code === 4029) {
+          if (access.key) setKey('')
           if (!admin) remember(savedKey, null)
           enter(null)
           if (event.code === 4003) notice('Clave incorrecta o sin configurar.')
@@ -267,7 +289,7 @@ export function useRoom(screen, spectator, admin = false) {
       client.close()
       socket.current = null
     }
-  }, [access, admin, screen, spectator, notice, savedKey, enter, receiveRaffle])
+  }, [access, admin, screen, spectator, notice, savedKey, enter, receiveRaffle, setKey])
 
   const send = useCallback(
     (type, fields = {}) => {
@@ -299,6 +321,7 @@ export function useRoom(screen, spectator, admin = false) {
     raffleError,
     raffleAck,
     contentResult,
+    dashboardDetails,
     manage: (action, fields) => {
       setRaffleError('')
       if (host) send('raffle', { action, ...fields })
@@ -311,7 +334,7 @@ export function useRoom(screen, spectator, admin = false) {
     message,
     admitted,
     spectator,
-    chatCredentials: !screen && !spectator && !admin && admitted ? access : null,
+    chatCredentials: !screen && !spectator && admitted ? access : null,
     invitation,
     link,
     setLink,

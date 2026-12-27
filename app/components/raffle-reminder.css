@@ -1,0 +1,47 @@
+.raffleReminder {
+  position: fixed;
+  top: max(78px, calc(env(safe-area-inset-top) + 68px));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 13;
+  width: min(355px, calc(100vw - 32px));
+  padding: 14px;
+  color: var(--paper);
+  background: #281d19;
+  border: 1px solid #a96540;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px #0009;
+}
+.raffleReminderMessage,
+.raffleReminderActions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.raffleReminderMessage svg {
+  width: 22px;
+  flex: 0 0 22px;
+  color: #ffb183;
+}
+.raffleReminderMessage p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.raffleReminderActions {
+  justify-content: flex-end;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.raffleReminderActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 0 12px;
+  text-decoration: none;
+  font-weight: bold;
+}
+.room.audience .raffleReminder {
+  display: none;
+}

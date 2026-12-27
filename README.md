@@ -17,8 +17,7 @@ La aplicación usa React Router 7 en modo framework con renderizado en el servid
 | `POST /horario/voto` | Solicitar el código, confirmar la elección o consultar el recuento |
 | `/tour` | Reproductor público que se puede compartir por correo |
 | `/sorteos` | Inscripción pública y sorteos en directo |
-| `/admin/sorteos` | Administración de inscripciones, premios y ganadores con la clave de moderación |
-| `/admin/contenido` | Editor de modelos y preguntas con la clave de moderación |
+| `/dashboard` | Panel de moderación para inscripciones, premios, ponentes, contenido, votos y directo |
 | `/sorteos/live` | WebSocket de solo lectura para el sorteo activo |
 | `POST /sorteos/participar` | Verificación por correo e inscripción para todos los sorteos |
 | `/sorteos/chat/live` | WebSocket para el chat de espectadores con inscripción verificada |
@@ -59,7 +58,7 @@ Para probar el circuito completo sin enviar correos, ejecuta `npm run check` y `
 
 ## Invitaciones y ensayo
 
-1. En **Moderar → Invitar** introduce el nombre y el correo. **En lote** admite hasta 100 personas. Pega dos columnas o carga un CSV o TSV con una persona por fila. Se admiten comas, tabulaciones y punto y coma. La cabecera es opcional. Por ejemplo
+1. En **Panel de moderación → Ponentes → Invitar** introduce el nombre y el correo. **En lote** admite hasta 100 personas. Pega dos columnas o carga un CSV o TSV con una persona por fila. Se admiten comas, tabulaciones y punto y coma. La cabecera es opcional. Por ejemplo
 
 ```csv
 nombre,email
@@ -71,8 +70,8 @@ Luis Díaz,luis@example.com
 3. El enlace muestra el nombre asignado por moderación y un avatar de animal. La persona puede escribir una biografía de hasta 160 caracteres antes de marcar **Estoy listo** y pulsar **Entrar a la sala**. El nombre queda fijo. Al recargar la misma pestaña se recupera el acceso. Para entrar en otro dispositivo hay que abrir el enlace original.
 4. La sala empieza en **Modo ensayo**. Los invitados pueden probar los controles de participación, las votaciones y los turnos. **Probar reloj** solo mueve los cronómetros del ensayo.
 5. En **Invitar → Visitantes → Crear enlace de visitante**, copia la URL para compartirla. Los visitantes pueden seguir la diapositiva, votar en la Tier List y responder las preguntas rápidas. El voto se guarda por navegador mediante una cookie y se recupera al recargar. Se necesitan cookies habilitadas. El recuento de visitantes se mantiene aparte del de las personas invitadas a la sala.
-6. En **Pantalla limpia → Crear enlace de captura**, copia la URL completa para OBS o Flive. Es un enlace privado de solo lectura. La pantalla no cuenta como participante.
-7. El lápiz junto a **Ver en YouTube** permite cambiar el [directo del canal](https://www.youtube.com/@ElFrontend/live) por el enlace del evento. La portada y la sala muestran este enlace. Se conserva al empezar y al reiniciar el encuentro.
+6. En **Directo → Pantalla limpia para OBS**, crea y copia la URL de captura para OBS o Flive. Es un enlace privado de solo lectura. La pantalla no cuenta como participante.
+7. En **Directo → Editar enlace de YouTube**, cambia el [directo del canal](https://www.youtube.com/@ElFrontend/live) por el enlace del evento. La portada y la sala muestran este enlace. Se conserva al empezar y al reiniciar el encuentro.
 8. Cuando llegue el momento, pulsa **Empezar encuentro** y confirma **Empezar en directo**. Los participantes siguen conectados, se vuelve a la portada y se inicia el reloj. Se borran los tiempos, votos, posiciones, preguntas y turnos del ensayo. Se conservan las invitaciones, avatares y nombres de los modelos.
 
 ## Durante el directo
@@ -83,7 +82,7 @@ Luis Díaz,luis@example.com
 - **Cursores** activa o desactiva los cursores en ese dispositivo. **Elegir** y **Al azar** dan prioridad a las manos levantadas. Se puede indicar un nombre para un invitado externo.
 - En la Tier List, selecciona un modelo para votar. Haz clic en un nivel o arrastra la ficha para clasificarlo. Renombrar o retirar un modelo elimina sus votos.
 - En **Rápidas → Iniciar ronda**, cada persona puede votar y corregir su respuesta durante 10 segundos. El servidor controla los plazos de las seis preguntas. Este minuto es independiente del reloj principal. Durante la ronda se bloquea el cambio de diapositiva. Al terminar, moderación elige el resultado que se ve en pantalla y cada invitado puede consultar el desglose de las seis preguntas. **Repetir ronda** sustituye los votos de esa ronda tras confirmación.
-- **Resultados de visitantes** en el panel de moderación muestra los votos por modelo y nivel de cada Tier List, además del desglose por respuesta de la ronda una vez terminada. Cada visitante ve el recuento de su grupo en sus controles de votación.
+- **Votos de visitantes** en el panel de moderación muestra los votos por modelo y nivel de cada Tier List y el desglose por respuesta al terminar la ronda. Cada visitante ve el recuento de su grupo en sus controles de votación.
 - **Reiniciar encuentro** borra los datos de la sesión y conserva el modo actual, las invitaciones y los nombres de los modelos.
 
 ## Patrocinadores
@@ -96,11 +95,13 @@ El servidor incluye los [recursos de marca](src/brands/index.js) y solo los env�
 
 ## Sorteos del directo
 
-1. Abre [Administración de sorteos](https://encuentro.elfrontend.com/admin/sorteos) con la clave de moderación. También puedes usar **Sorteos** en la sala de control. En **Nuevo sorteo**, escribe el título y la descripción e indica cuántas personas ganarán. Puedes editar cada premio hasta que se lance.
+1. Abre [Sorteos en el panel de moderación](https://encuentro.elfrontend.com/dashboard?seccion=sorteos) con la clave de moderación. En **Nuevo sorteo**, escribe el título y la descripción e indica cuántas personas ganarán. Puedes editar cada premio hasta que se lance. En **Inscritos** puedes consultar los correos verificados.
 2. La inscripción comienza cerrada. Pulsa **Abrir inscripción** y comparte [la página pública](https://encuentro.elfrontend.com/sorteos). El registro de sorteos es independiente de la inscripción al encuentro, de la encuesta y de las invitaciones. Cualquier persona que verifique su correo mientras esté abierto obtiene un número y entra en todos los sorteos posteriores. **Cerrar inscripción** bloquea los códigos y confirmaciones de nuevas inscripciones. Puedes reabrir sin perder la lista.
 3. En modo ensayo, **Ensayar** prueba la animación con la lista actual en la sala y en la captura. El ensayo no se anuncia en la web pública de sorteos. Al pulsar **Empezar encuentro** en la sala, los premios de prueba vuelven a pendientes, los resultados de ensayo se descartan y la lista de personas verificadas permanece.
 4. En directo, pulsa **Lanzar** y revisa el premio antes de **Confirmar lanzamiento**. El servidor toma los registros verificados en ese momento y guarda los ganadores y la hora en una sola transacción. Cada premio se lanza una sola vez. Un correo solo puede ganar una vez dentro de cada sorteo y puede volver a ganar en otro. No se puede lanzar si faltan participantes, hay otro sorteo activo o se están respondiendo las preguntas rápidas.
 5. La lista se desplaza en la sala, la captura y la página pública. Se detiene en cada ganador por turno. Recargar recupera la fase actual y no vuelve a seleccionar ganadores. Al terminar, pulsa **Volver a la charla**. En **Resultados** puedes desplegar los correos de los ganadores para entregar los premios. El sistema no envía avisos automáticos de premios.
+
+El **Plan de sorteos** sugiere el primer sorteo en el minuto 20 y reparte los siguientes hasta diez minutos antes del final. Los recordatorios aparecen en la sala de moderación y en el panel cuando avanza el reloj del directo, si hay suficientes personas inscritas y la sala está disponible. Puedes posponer cada aviso cinco minutos o abrir el premio para confirmar el lanzamiento.
 
 Se unifican mayúsculas y sufijos `+alias`, además de los puntos y el dominio `googlemail.com` en Gmail. Una persona con varios buzones independientes puede registrar cada uno. La ruleta y la lista pública de ganadores muestran solo números. El comprobante privado muestra una dirección parcialmente oculta. Los correos completos quedan guardados en la lista privada de participantes y en los resultados de cada premio. Solo moderación recibe las direcciones completas de los ganadores. La cookie HttpOnly conserva el comprobante durante 12 horas. La inscripción sigue vigente aunque caduque la cookie.
 
@@ -110,13 +111,13 @@ Para probar sin enviar correos, deja vacía `RESEND_API_KEY`, ejecuta `npm run c
 
 ## Chat del encuentro
 
-Las personas invitadas y moderación tienen un chat dentro de la sala. Las personas inscritas al sorteo tienen otro chat en **Sorteos** y aparecen con su número de inscripción. Si caduca su sesión y la inscripción está cerrada, pueden volver a comprobar su correo en **Ya estoy inscrito. Entrar al chat**. Esa comprobación solo recupera el acceso de quienes ya tienen una inscripción.
+Las personas invitadas y moderación abren el chat con el botón circular de la esquina inferior derecha. Las personas inscritas al sorteo tienen otro chat flotante en **Sorteos** y aparecen con su número de inscripción. Si caduca su sesión y la inscripción está cerrada, pueden volver a comprobar su correo en **Ya estoy inscrito. Entrar al chat**.
 
 Cada sala usa una instancia SQLite de `ChatRoom` y conserva sus últimos 100 mensajes. Al reconectar, el navegador vuelve a cargar el historial de su sala.
 
 ## Editor del encuentro
 
-En la sala de control, abre **Gestionar contenido**. Puedes crear Tier Lists, editar sus títulos y descripciones, y agregar, quitar y ordenar hasta 12 modelos por lista. En la diapositiva de Tier List, elige qué lista mostrar con **Tier List activa**. También puedes editar las preguntas de cada sección de conversación y las opciones de voto de **Preguntas rápidas**. Guarda los cambios en cada sección para actualizarlos en las pantallas conectadas.
+En el panel de moderación, abre **Preguntas y Tier Lists**. Puedes crear Tier Lists, editar sus títulos y descripciones, y agregar, quitar y ordenar hasta 12 modelos por lista. En la diapositiva de Tier List, elige qué lista mostrar con **Tier List activa**. También puedes editar las preguntas de cada sección de conversación y las opciones de voto de **Preguntas rápidas**. Guarda los cambios en cada sección para actualizarlos en las pantallas conectadas.
 
 Cada Tier List conserva sus votos y niveles al cambiar de lista. Los modelos que conservan su nombre mantienen esos datos. Una ronda rápida usa las preguntas y opciones con las que empezó, incluso si editas el contenido para la próxima. El contenido guardado se conserva al empezar el directo y al reiniciar el encuentro.
 
@@ -169,7 +170,7 @@ npx wrangler secret put RESEND_API_KEY
 
 Usa una clave de moderación aleatoria de al menos 24 caracteres, distinta de la local. La clave de Resend debe permitir envíos desde `encuentro@elfrontend.com`. El [correo](src/email.js) usa las imágenes del dominio de producción. Excluye de Git las claves y `build/`, que puede contener una copia local de `.dev.vars`.
 
-Para limitar la moderación a una red conocida, guarda `ADMIN_ALLOWED_IPS` con `npx wrangler secret put ADMIN_ALLOWED_IPS`. Introduce las IP públicas IPv4 o IPv6 del equipo, separadas por comas. Cuando se configura, el Worker restringe los paneles de sorteos y contenido, el acceso de moderación por WebSocket y la administración de la encuesta. Confirma que la zona conserva la cabecera `CF-Connecting-IP`. En Cloudflare también puedes proteger `/admin/*` con Access y la política de identidad del equipo. Las páginas públicas y los accesos por invitación siguen disponibles.
+Para limitar la moderación a una red conocida, guarda `ADMIN_ALLOWED_IPS` con `npx wrangler secret put ADMIN_ALLOWED_IPS`. Introduce las IP públicas IPv4 o IPv6 del equipo, separadas por comas. Cuando se configura, el Worker restringe `/dashboard`, el acceso de moderación por WebSocket y la administración de la encuesta. Confirma que la zona conserva la cabecera `CF-Connecting-IP`. En Cloudflare también puedes proteger `/dashboard` con Access y la política de identidad del equipo. Las páginas públicas y los accesos por invitación siguen disponibles.
 
 El Worker añade HSTS por dos años a las respuestas HTTPS que gestiona. Usa **Always Use HTTPS** en Cloudflare para redirigir las visitas HTTP y la configuración HSTS de la zona para cubrir los archivos servidos directamente por Cloudflare.
 
@@ -177,7 +178,7 @@ El Worker añade HSTS por dos años a las respuestas HTTPS que gestiona. Usa **A
 
 - Un Worker sirve los recursos y dirige `/live` a un único Durable Object con almacenamiento SQLite. Las revisiones impiden que un control desactualizado sobrescriba la decisión más reciente. Los cursores viajan por WebSocket y desaparecen tras tres segundos sin movimiento.
 - La sala y el chat de participantes cierran los WebSockets que no completan el acceso en 30 segundos. Cada uno admite hasta 12 conexiones pendientes por red y 48 en total. Cinco claves de moderación incorrectas bloquean nuevos intentos desde esa red durante la ventana móvil de diez minutos. La sala, el chat y la encuesta comparten el contador. Se usa la dirección IPv4 o el prefijo IPv6 /64.
-- Los enlaces de invitación y captura caducan a los 30 días. Quien reciba una copia puede usarla, así que deben mantenerse privados. La sala almacena el resumen criptográfico del enlace, un identificador derivado del correo, el nombre, la biografía opcional, el avatar y la fecha de vencimiento. Al crear otra invitación se purgan las vencidas y las biografías de participantes sin invitación vigente. Resend procesa el correo del destinatario para el envío.
+- Los enlaces de invitación y captura caducan a los 30 días. Quien reciba una copia puede usarla, así que deben mantenerse privados. La sala almacena el resumen criptográfico del enlace, el identificador del participante, el nombre, la biografía opcional, el avatar y la fecha de vencimiento. El directorio privado de moderación también registra el correo en las nuevas invitaciones personales y el último acceso. Al crear otra invitación se purgan las vencidas y los datos de participantes sin invitación vigente. Resend procesa el correo del destinatario para el envío.
 - El servidor identifica al votante por correo mediante una firma con `HOST_KEY`. Volver a invitar al mismo correo conserva su voto y su avatar mientras la clave sea la misma y haya una invitación vigente. Los demás participantes no reciben direcciones ni votos individuales. La aplicación admite 100 conexiones simultáneas y 500 identificadores por votación.
 - Los [avatares](app/components/avatar.jsx) combinan ocho animales, ocho vestimentas, ocho sombreros y ocho gafas. El servidor asigna la combinación al crear el enlace.
 - Se utilizan recursos locales. Las licencias de las fuentes están en [public/fonts](public/fonts). El logo corresponde a ElFrontend.

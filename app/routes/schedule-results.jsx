@@ -3,6 +3,10 @@ import { SchedulePage, pollRequest } from '../components/schedule'
 import { choices, clock } from '../../src/schedule'
 
 export default function ScheduleResults() {
+  return <SchedulePage results><ScheduleResultsForm /></SchedulePage>
+}
+
+export function ScheduleResultsForm({ moderationKey }) {
   const [key, setKey] = useState('')
   const [data, setData] = useState(null)
   const { rows, delivery } = data || {}
@@ -12,8 +16,11 @@ export default function ScheduleResults() {
     e.preventDefault()
     if (busy) return
     setBusy(true)
+    const credential = moderationKey ?? key
     const result = await pollRequest(
-      paused === undefined ? { action: 'results', key } : { action: 'delivery', key, paused },
+      paused === undefined
+        ? { action: 'results', key: credential }
+        : { action: 'delivery', key: credential, paused },
     )
     if (result.rows) setData(result)
     setError(result.error || '')
@@ -22,20 +29,23 @@ export default function ScheduleResults() {
   const total = rows?.reduce((n, row) => n + row.votes, 0)
   const other = rows?.filter((row) => !choices.includes(row.minute))
   return (
-    <SchedulePage results>
       <form onSubmit={load}>
         {!rows ? (
           <>
-            <h2>Acceso de moderación</h2>
-            <label htmlFor="scheduleKey">Clave de moderación</label>
-            <input
-              type="password"
-              id="scheduleKey"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
+            {!moderationKey && (
+              <>
+                <h2>Acceso de moderación</h2>
+                <label htmlFor="scheduleKey">Clave de moderación</label>
+                <input
+                  type="password"
+                  id="scheduleKey"
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+              </>
+            )}
             <button disabled={busy} className="primary">
               Ver resultados
             </button>
@@ -103,7 +113,7 @@ export default function ScheduleResults() {
                 </button>
               </>
             )}
-            <button
+            {!moderationKey && <button
               type="button"
               disabled={busy}
               className="ghost"
@@ -114,11 +124,10 @@ export default function ScheduleResults() {
               }}
             >
               Salir
-            </button>
+            </button>}
           </>
         )}
         {error && <p role="alert">{error}</p>}
       </form>
-    </SchedulePage>
   )
 }

@@ -44,6 +44,13 @@ export class Raffles {
     return { count: row.count, open: !!row.enabled }
   }
 
+  registrationsPage(page, size) {
+    return this.sql.exec(
+      'SELECT number, contact FROM raffle_pool ORDER BY number LIMIT ? OFFSET ?',
+      size + 1, (page - 1) * size,
+    ).toArray()
+  }
+
   entry(participant) {
     const [row] = this.sql
       .exec('SELECT number, contact FROM raffle_pool WHERE participant=?', participant)

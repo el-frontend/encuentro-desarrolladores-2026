@@ -46,6 +46,8 @@ const shared = {
 const revise = (check = () => true) => (packet) => integer(packet.revision) && check(packet)
 const index = ({ index }) => integer(index)
 const host = {
+  dashboardDetails: ({ section, page }) =>
+    (section === 'registrations' || section === 'speakers') && integer(page) && page > 0 && page <= 100_000,
   raffle: (packet) =>
     text(packet.action) && Object.hasOwn(raffleFields, packet.action) &&
     optional(text, packet.requestId) && raffleFields[packet.action](packet),

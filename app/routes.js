@@ -3,6 +3,7 @@ export default [
   index('routes/home.jsx'),
   route('premios', 'routes/prizes.jsx'),
   route('sorteos', 'routes/raffles.jsx'),
+  route('dashboard', 'routes/dashboard.jsx'),
   route('admin/sorteos', 'routes/raffle-admin.jsx'),
   route('admin/contenido', 'routes/content-admin.jsx'),
   route('horario', 'routes/schedule.jsx'),

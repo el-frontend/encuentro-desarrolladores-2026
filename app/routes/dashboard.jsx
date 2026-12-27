@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { rafflePlan } from '../../src/raffle-plan'
+import { slides } from '../../src/agenda'
+import { useRoom } from '../use-room'
+import { useModeration } from '../moderation'
+import { ContentEditor } from '../components/content-editor'
+import { Dialog } from '../components/dialogs'
+import { RaffleManager } from '../components/raffle-controls'
+import { RaffleReminder } from '../components/raffle-reminder'
+import { LiveChat } from '../components/chat'
+import { VisitorResults } from '../components/visitor-results'
+import { Avatar } from '../components/avatar'
+import { Icon, pad } from '../components/shared'
+import { ScheduleResultsForm } from './schedule-results'
+import './raffle-admin.css'
+import './dashboard.css'
+
+const tabs = {
+  resumen: 'Resumen',
+  sorteos: 'Sorteos',
+  inscritos: 'Inscritos',
+  ponentes: 'Ponentes',
+  contenido: 'Preguntas y Tier Lists',
+  directo: 'Directo',
+  votos: 'Votos de visitantes',
+  horario: 'Encuesta de horario',
+}
+const when = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
+const statuses = { draft: 'Pendiente', active: 'En curso', finished: 'Realizado' }
+const tabPath = (tab) => tab === 'resumen' ? '/dashboard' : '/dashboard?seccion=' + tab
+
+export const meta = () => [{ title: 'Panel de moderación · ElFrontend' }]
+
+export function loader({ context }) {
+  if (!context.adminAllowed) throw new Response(null, { status: 403 })
+  return null
+}
+
+function DrawPlan({ room }) {
+  const plan = rafflePlan(room.state, room.catalog)
+  return (
+    <section className="dashboardCard drawPlan">
+      <div className="spread">
+        <h2>Plan de sorteos</h2>
+        <Link to={tabPath('sorteos')}>Gestionar sorteos</Link>
+      </div>
+      {plan.length ? (
+        <ol>
+          {plan.map(({ id, title, minute, status }) => (
+            <li key={id}>
+              <span className="planMinute">Min {pad(minute)}</span>
+              <b>{title}</b>
+              <span>{statuses[status]}</span>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="note">Crea un sorteo para ver su horario sugerido.</p>}
+    </section>
+  )
+}
+
+function Summary({ room }) {
+  const { registration, speakerStats, roster, catalog } = room
+  const joined = speakerStats?.joined ?? 0
+  return (
+    <>
+      <div className="dashboardStats">
+        <section className="dashboardCard">
+          <h2>Inscritos al sorteo</h2>
+          <strong>{registration?.count ?? '…'}</strong>
+          <span>{registration?.open ? 'Inscripción abierta' : 'Inscripción cerrada'}</span>
+          <Link to={tabPath('inscritos')} aria-label="Más detalles de inscripciones">Más detalles</Link>
+        </section>
+        <section className="dashboardCard">
+          <h2>Ponentes invitados</h2>
+          <strong>{speakerStats?.invited ?? '…'}</strong>
+          <span>{joined} {joined === 1 ? 'ha entrado' : 'han entrado'} · {roster.filter((person) => !person.host).length} en sala</span>
+          <Link to={tabPath('ponentes')} aria-label="Más detalles de ponentes">Más detalles</Link>
+        </section>
+        <section className="dashboardCard">
+          <h2>Sorteos pendientes</h2>
+          <strong>{catalog.filter((draw) => draw.status === 'draft').length}</strong>
+          <span>{catalog.filter((draw) => draw.status === 'finished' && !draw.preview).length} realizados en directo</span>
+          <Link to={tabPath('sorteos')}>Gestionar premios</Link>
+        </section>
+      </div>
+      <DrawPlan room={room} />
+    </>
+  )
+}
+
+function Details({ room: { send, status, dashboardDetails }, section }) {
+  const [page, setPage] = useState(1)
+  const registrations = section === 'registrations'
+  const data = dashboardDetails?.section === section && dashboardDetails.page === page
+    ? dashboardDetails : null
+  useEffect(() => {
+    if (!status) send('dashboardDetails', { section, page })
+  }, [page, section, send, status])
+
+  return (
+    <section className="dashboardCard dashboardDetails">
+      <div className="spread">
+        <h2>{registrations ? 'Inscripciones verificadas' : 'Ponentes invitados'}</h2>
+        <button className="ghost" disabled={!!status} onClick={() => send('dashboardDetails', { section, page })}>
+          Actualizar
+        </button>
+      </div>
+      {!data ? <p role="status">Consultando la lista…</p> : data.rows.length === 0 ? (
+        <p className="note">{registrations ? 'Aún no hay personas inscritas.' : 'Aún no hay invitaciones vigentes.'}</p>
+      ) : (
+        <ul className="dashboardPeople">
+          {data.rows.map((row) => registrations ? (
+            <li key={row.number} className="dashboardRegistration">
+              <b>N.º {pad(row.number)}</b>
+              <span>{row.contact}</span>
+            </li>
+          ) : (
+            <li key={row.id}>
+              <details>
+                <summary>
+                  {row.avatar == null ? <Icon name="people" /> : <Avatar code={row.avatar} />}
+                  <span><b>{row.name}</b><small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small></span>
+                </summary>
+                <dl>
+                  <dt>Correo</dt><dd>{row.email || 'Sin correo guardado'}</dd>
+                  <dt>Último acceso</dt><dd>{row.joined ? when.format(row.joined) : 'Pendiente'}</dd>
+                  <dt>Invitación válida hasta</dt><dd>{when.format(row.expires)}</dd>
+                  {row.bio && <><dt>Biografía</dt><dd>{row.bio}</dd></>}
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(page > 1 || data?.more) && (
+        <div className="spread dashboardPagination">
+          <button className="ghost" disabled={page === 1 || !!status} onClick={() => setPage(page - 1)}>Anterior</button>
+          <span>Página {page}</span>
+          <button className="ghost" disabled={!data?.more || !!status} onClick={() => setPage(page + 1)}>Siguiente</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function LiveSettings({ room, open }) {
+  return (
+    <section className="dashboardCard">
+      <h2>{slides[room.state.index][1]}</h2>
+      <div className="dashboardActions">
+        {room.state.preview && <button className="primary" disabled={!!room.status} onClick={() => open('goLive')}>Empezar encuentro</button>}
+        <button disabled={!!room.status} onClick={() => room.command('timer')}>
+          {room.state.running ? 'Pausar reloj' : 'Arrancar reloj'}
+        </button>
+        <button disabled={!!room.status} onClick={() => open('youtube')}>Editar enlace de YouTube</button>
+        <button disabled={!!room.status} onClick={() => open('screenLink')}>Pantalla limpia para OBS</button>
+        <button className="ghost" disabled={!!room.status} onClick={() => open('reset')}>Reiniciar encuentro</button>
+      </div>
+    </section>
+  )
+}
+
+export default function Dashboard() {
+  const room = useRoom(false, false, true)
+  const navigate = useNavigate()
+  const { key } = useModeration()
+  const [params] = useSearchParams()
+  const selected = params.get('seccion')
+  const tab = Object.hasOwn(tabs, selected) ? selected : 'resumen'
+  const [dialog, setDialog] = useState(null)
+  const open = (kind) => {
+    room.setLink(null)
+    setDialog(kind)
+  }
+  const authorized = room.admitted && room.host
+
+  if (authorized && tab === 'contenido') {
+    return (
+      <>
+        <ContentEditor room={room} initialSection={0} backLabel="Volver al panel"
+          back={() => navigate('/dashboard')} />
+        {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+        <RaffleReminder room={room} />
+      </>
+    )
+  }
+
+  return (
+    <div className="dashboard">
+      <header className="dashboardHeader">
+        <Link to="/" className="brand">ElFrontend</Link>
+        {authorized && (
+          <div className="flex">
+            <Link to="/" className="dashboardRoomLink">Abrir sala</Link>
+            <button className="ghost" onClick={() => {
+              setDialog(null)
+              room.authenticate('')
+            }}>Salir</button>
+          </div>
+        )}
+      </header>
+      {!authorized ? (
+        <main className="dashboardLogin">
+          <form className="dashboardCard" onSubmit={(event) => {
+            event.preventDefault()
+            room.authenticate(new FormData(event.currentTarget).get('key'))
+          }}>
+            <h1>Panel de moderación</h1>
+            <label htmlFor="key">Clave de moderación</label>
+            <input id="key" name="key" type="password" autoComplete="current-password" required />
+            <button className="primary" disabled={!!room.status}>Entrar</button>
+            {room.status && <p role="status">{room.status}</p>}
+            {room.message && <p role="alert">{room.message}</p>}
+          </form>
+        </main>
+      ) : (
+        <main className="dashboardLayout">
+          <nav className="dashboardNav" aria-label="Gestión del encuentro">
+            {Object.entries(tabs).map(([id, label]) => (
+              <Link key={id} to={tabPath(id)} aria-current={tab === id ? 'page' : undefined}>{label}</Link>
+            ))}
+          </nav>
+          <div className="dashboardBoard">
+            <div className="dashboardTitle spread">
+              <h1>{tab === 'resumen' ? 'Panel de moderación' : tabs[tab]}</h1>
+              <span>{room.state.preview ? 'Modo ensayo' : 'En directo'}</span>
+            </div>
+            {room.status && <p role="status">{room.status}</p>}
+            {room.message && <p role="status">{room.message}</p>}
+            {tab === 'resumen' && <Summary room={room} />}
+            {tab === 'sorteos' && <div className="drawAdmin"><RaffleManager room={room} suggested={params.get('premio')} /></div>}
+            {tab === 'inscritos' && <Details key={tab} section="registrations" room={room} />}
+            {tab === 'ponentes' && (
+              <>
+                <button className="primary dashboardInvite" id="inviteButton" onClick={() => open('invite')}>
+                  <Icon name="people" /> Invitar
+                </button>
+                <Details key={tab} section="speakers" room={room} />
+              </>
+            )}
+            {tab === 'directo' && <LiveSettings room={room} open={open} />}
+            {tab === 'votos' && <section className="dashboardCard"><VisitorResults room={room} /></section>}
+            {tab === 'horario' && <section className="dashboardCard"><ScheduleResultsForm moderationKey={key} /></section>}
+          </div>
+        </main>
+      )}
+      {authorized && dialog && <Dialog kind={dialog} room={room} close={() => setDialog(null)} />}
+      {authorized && room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+      {authorized && <RaffleReminder room={room} />}
+    </div>
+  )
+}

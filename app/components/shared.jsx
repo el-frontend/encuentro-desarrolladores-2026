@@ -12,7 +12,8 @@ const paths = {
   play: 'M6 4l13 8-13 8z',
   link: 'M10 14l4-4M8 10l-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
   pause: 'M7 5v14m10-14v14',
-  chart: 'M4 20h16M7 16v-4m5 4V8m5 8V4',
+  chat: 'M4 5h16v11H10l-6 4V5zM8 9h8m-8 3h5',
+  dashboard: 'M3 3h18v18H3zM3 9h18m-12 0v12',
   people:
     'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 .1 0M16 4a4 4 0 0 1 0 7m2 3q4 1 4 6',
   shuffle: 'M3 6h3c5 0 7 12 11 12h4m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 3-3h4m-3-3 3 3-3 3',

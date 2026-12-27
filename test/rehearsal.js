@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { localOnly } from './access.js'
+import { localOnly, manage, returnToRoom } from './access.js'
 
 localOnly()
 const origin = 'http://127.0.0.1:8793'
@@ -17,6 +17,7 @@ try {
   await host.fill('#key', key)
   await host.click('#auth button')
   await host.locator('#goLive').waitFor()
+  await manage(host, 'Ponentes')
   await host.click('#inviteButton')
   await host.getByText('En lote', { exact: true }).click()
   await host.fill('#peopleList', 'Luz, luz@example.com\nLuz, LUZ@example.com')
@@ -33,6 +34,7 @@ try {
     .evaluateAll((inputs) => inputs.map((input) => input.value))
   assert.notEqual(urls[0], urls[1])
   await host.click('#close')
+  await returnToRoom(host)
   const guests = await Promise.all(
     urls.map(async (url, index) => {
       const guest = await browser.newPage({ viewport: { width: 375, height: 812 } })

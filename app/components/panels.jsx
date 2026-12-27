@@ -1,7 +1,6 @@
 import { RafflePanel } from './raffle-controls'
 import { moderator, questionsFor } from '../../src/state'
 import { Avatar } from './avatar'
-import { LiveChat } from './chat'
 import { useEffect, useState } from 'react'
 import { slides, grades, colors, quickSlide, durationFor } from '../../src/agenda'
 import { QuickPanel } from './quick'
@@ -181,12 +180,6 @@ function Timers({ room, open }) {
               {fmt(elapsed)} / {fmt(budget)}
             </span>
           </div>
-          {host && (
-            <button className="ghost visitorResultsButton" onClick={() => open('visitorResults')}>
-              <Icon name="chart" />
-              Resultados de visitantes
-            </button>
-          )}
         </section>
       )}
     </>
@@ -299,9 +292,6 @@ function Questions({ room, open }) {
                   </option>
                 ))}
               </select>
-              <button id="editModels" onClick={() => open('models')}>
-                Editar Tier Lists
-              </button>
             </>
           ) : (
             questions.map((text, i) => (
@@ -315,11 +305,6 @@ function Questions({ room, open }) {
                 {!index && !i ? 'Portada del encuentro' : text}
               </button>
             ))
-          )}
-          {!tier && (
-            <button className="ghost" onClick={() => open('content')}>
-              Editar preguntas
-            </button>
           )}
         </div>
       )}
@@ -366,7 +351,6 @@ export function Panels({ room, open }) {
         </section>
       )}
       {!room.raffle && <Questions room={room} open={open} />}
-      {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
       <Participants room={room} open={open} />
     </aside>
   )

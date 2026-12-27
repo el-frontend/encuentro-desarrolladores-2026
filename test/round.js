@@ -1,4 +1,4 @@
-import { invite, watch } from './access.js'
+import { invite, manage, returnToRoom, watch } from './access.js'
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -75,13 +75,13 @@ try {
     '0',
   ])
   await guest.locator('summary.review').nth(1).click()
-  await host.getByRole('button', { name: 'Resultados de visitantes' }).click()
-  const overview = host.getByRole('dialog')
+  await manage(host, 'Votos de visitantes')
+  const overview = host.locator('.visitorResults')
   await overview.locator('summary.review').nth(1).click()
   assert.deepEqual(await overview.locator('details[open] .score b').allTextContents(), [
     '1', '0', '0', '0', '0', '0', '0', '0',
   ])
-  await overview.getByRole('button', { name: 'Cerrar' }).click()
+  await returnToRoom(host)
   await shot(screen, 'results')
   await shot(guest, 'mobile-results')
   await host.click('.replay')

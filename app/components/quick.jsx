@@ -148,9 +148,6 @@ export function QuickPanel({ room, open }) {
               <Icon name="play" />
               Iniciar ronda
             </button>
-            <button className="ghost replay" onClick={() => open('content')}>
-              Editar preguntas
-            </button>
           </>
         ) : (
           <b>La ronda empezará en breve.</b>

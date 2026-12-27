@@ -639,12 +639,23 @@ dialog p {
   line-height: 1.5;
   color: #ccc;
 }
-.visitorResultsDialog {
-  width: min(600px, 94vw);
+.roomDashboard {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  color: var(--paper);
+  text-decoration: none;
+  border-radius: 8px;
 }
-.visitorResultsButton {
-  width: 100%;
-  margin-top: 12px;
+.roomDashboard svg {
+  width: 18px;
+  height: 18px;
+}
+.roomDashboard:hover {
+  background: #302620;
 }
 .visitorResults {
   display: grid;
