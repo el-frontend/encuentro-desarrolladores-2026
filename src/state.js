@@ -6,6 +6,7 @@ import {
   defaults,
   discussionSlides,
   contentLimits,
+  anecdotesSlide,
   quickQuestions,
   quickSlide,
   questionMs,
@@ -34,6 +35,7 @@ export function label(value, limit = 24) {
 const defaultDiscussion = Object.fromEntries(
   discussionSlides.map((id) => [id, id === 0 ? slides[id][4].slice(1) : slides[id][4]]),
 )
+const anecdotesAgendaVersion = 1
 
 export function questionsFor(state, index) {
   if (index === quickSlide) return roundContent(state).map(({ title }) => title)
@@ -151,6 +153,7 @@ export function initial(models = defaults) {
     index: 0,
     questions: slides.map(() => 0),
     discussion: { ...defaultDiscussion },
+    agendaVersion: anecdotesAgendaVersion,
     quickQuestions,
     contentRevision: 0,
     blocks: slides.map(() => 0),
@@ -180,11 +183,17 @@ export function restore(saved) {
     saved.speakerAvatar = moderator.avatar
   if (saved.roundStart !== undefined) {
     const extend = (values) => slides.map((_, i) => values[i] ?? 0)
+    const discussion = { ...defaultDiscussion, ...saved.discussion }
+    const questions = extend(saved.questions)
+    const replaceAgents = (saved.agendaVersion ?? 0) < anecdotesAgendaVersion
+    if (replaceAgents) {
+      discussion[anecdotesSlide] = defaultDiscussion[anecdotesSlide]
+      questions[anecdotesSlide] = 0
+    }
     return {
       preview: true,
       speakerAvatar: null,
       quickQuestions,
-      contentRevision: 0,
       roundQuestions: saved.roundStart === null ? null : quickQuestions,
       tierLists: [firstTier(saved.models ?? defaults)],
       activeTierId: principalTier,
@@ -192,11 +201,13 @@ export function restore(saved) {
       visitorBallots: {},
       visitorAnswers: {},
       ...saved,
-      discussion: { ...defaultDiscussion, ...saved.discussion },
+      agendaVersion: replaceAgents ? anecdotesAgendaVersion : saved.agendaVersion,
+      contentRevision: (saved.contentRevision ?? 0) + Number(replaceAgents),
+      discussion,
       sponsorsVisible: saved.sponsorsVisible === true,
       index: orderFor(saved).includes(saved.index) ? saved.index : 0,
       blocks: extend(saved.blocks),
-      questions: extend(saved.questions),
+      questions,
     }
   }
   const insert = (values) => [...values.slice(0, quickSlide), 0, ...values.slice(quickSlide)]

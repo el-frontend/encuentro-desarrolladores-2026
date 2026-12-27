@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   activeTier, initial, transition, snapshot, biography, restore, questionsFor, visitorResults,
 } from '../src/state.js'
-import { slides, slideOrder, orderFor, durationFor } from '../src/agenda.js'
+import { anecdotesSlide, slides, slideOrder, orderFor, durationFor } from '../src/agenda.js'
 const host = { id: 'host', host: true }
 const guest = { id: 'guest', host: false }
 const apply = (state, type, params = {}, time = 0, actor = host) =>
@@ -53,6 +53,33 @@ test('A question is retained independently for each slide', () => {
   s = apply(s, 'slide', { index: 1 })
   s = apply(s, 'question', { index: 1 })
   assert.deepEqual(s.questions.slice(0, 2), [2, 1])
+})
+
+test('The event follows the new order and replaces the saved Agents discussion only once', () => {
+  assert.deepEqual(orderFor(initial()).map((index) => slides[index][0]), [
+    'Inicio', 'Balance', 'Empleo', 'Educación', 'Anécdotas', 'Tier List', 'Rápidas', 'Cierre',
+  ])
+  const saved = initial()
+  delete saved.agendaVersion
+  saved.discussion[1] = ['Pregunta guardada de Balance']
+  saved.discussion[anecdotesSlide] = ['Pregunta guardada de Agentes']
+  saved.questions[anecdotesSlide] = 2
+  saved.blocks[anecdotesSlide] = 400
+  const restored = restore(saved)
+  assert.deepEqual(questionsFor(restored, 1), saved.discussion[1])
+  assert.deepEqual(questionsFor(restored, anecdotesSlide), slides[anecdotesSlide][4])
+  assert.equal(questionsFor(restored, anecdotesSlide).length, 4)
+  assert.equal(restored.questions[anecdotesSlide], 0)
+  assert.equal(restored.blocks[anecdotesSlide], 400)
+  assert.equal(restored.contentRevision, saved.contentRevision + 1)
+  assert.deepEqual(restore(restored), restored)
+
+  const updated = apply(restored, 'content', {
+    section: anecdotesSlide,
+    value: ['¿Qué aprendiste de esa experiencia?'],
+    contentRevision: restored.contentRevision,
+  })
+  assert.deepEqual(questionsFor(restore(updated), anecdotesSlide), updated.discussion[anecdotesSlide])
 })
 test('Only moderation edits discussion questions and a stale editor cannot overwrite changes', () => {
   const state = { ...initial(), index: 2 }
@@ -247,7 +274,7 @@ test('Sponsor intermissions preserve the original slide IDs, clocks and answers'
 test('Sponsors default to hidden. Only moderation can publish or retract the three slots', () => {
   const hidden = initial()
   assert.equal(hidden.sponsorsVisible, false)
-  assert.deepEqual(orderFor(hidden), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(orderFor(hidden), [0, 1, 4, 3, anecdotesSlide, 5, 6, 7])
   assert.equal(restore({ ...hidden, sponsorsVisible: undefined, index: 9 }).index, 0)
   for (const index of [8, 9, 10]) assert.equal(apply(hidden, 'slide', { index }), undefined)
   assert.equal(apply(hidden, 'sponsors', { visible: true }, 0, guest), undefined)

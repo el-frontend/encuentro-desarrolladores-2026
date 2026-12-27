@@ -23,6 +23,7 @@ export const quickQuestions = [
 ]
 export const questionMs = 10_000
 export const roundMs = questionMs * quickQuestions.length
+export const anecdotesSlide = 2
 export const quickSlide = 6
 
 export const slides = [
@@ -51,15 +52,15 @@ export const slides = [
     '25%',
   ],
   [
-    'Agentes',
-    'Programar con agentes',
+    'Anécdotas',
+    'Anécdotas y experiencias',
     22,
     'learn',
     [
-      '¿Qué parte de tu trabajo todavía no le confías a un agente?',
-      '¿Cómo compruebas que el código generado hace lo que pediste?',
-      '¿Qué cambia cuando trabajas con agentes desde Cuba?',
-      '¿En qué proyecto te sirvió usar MCP?',
+      '¿Qué haces para trabajar hoy en día si vives en Cuba?',
+      '¿Nos puedes contar una anécdota graciosa o una experiencia profesional de la que te sientas orgulloso?',
+      'Para quienes emigraron, ¿qué fue lo más duro de irse?',
+      '¿Qué consejos les darías a quienes quieren salir del país?',
     ],
     '60%',
   ],
@@ -107,7 +108,7 @@ export const slides = [
   ['Gracias', 'Gracias a los patrocinadores', 1, 'havana', [], 'center', 'closing'],
 ]
 // Preserve saved slide IDs and speaker times across deployments.
-export const slideOrder = [0, 8, 1, 2, 3, 9, 4, 5, 6, 7, 10]
+export const slideOrder = [0, 8, 1, 4, 3, 9, anecdotesSlide, 5, quickSlide, 7, 10]
 export const discussionSlides = slideOrder.filter(
   (id) => id !== quickSlide && slides[id][4].length,
 )
