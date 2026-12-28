@@ -33,6 +33,9 @@ try {
   await host.getByRole('button', { name: 'Los que no han entrado' }).click()
   await host.getByRole('button', { name: 'Seleccionar a Noel' }).click()
   assert.equal(await host.locator('.speakerPick[aria-pressed=true]').count(), 2)
+  await host.getByRole('button', {
+    name: 'Seleccionar a Rosa', description: /^rosa@example\.com Invitado Falló el último envío$/,
+  }).waitFor()
   if (shots) await host.screenshot({ path: shots + '/seleccion.png' })
   await host.click('#resendButton')
 
@@ -41,6 +44,8 @@ try {
   await wrong.check('#ready')
   await wrong.click('#join')
   await wrong.locator('#stage').waitFor()
+  await wrong.getByRole('button', { name: 'Abrir chat de participantes' }).click()
+  await wrong.getByRole('textbox', { name: /mensaje/i }).waitFor()
 
   const rosa = host.locator('#resend').getByLabel('Rosa')
   assert.equal(await host.locator('#resend').getByLabel('Noel').count(), 0)

@@ -182,6 +182,14 @@ test('Resending keeps the speaker, completes missing addresses and rejects addre
   assert.equal(row.attempted, 1234)
   assert.equal(invitations.speakerStats().invited, 2)
 
+  await assert.rejects(invitations.finishRevocations(async () => { throw new Error('Chat unavailable') }))
+  const retry = await invitations.resendRecipients([{ id: ana.id, email: 'nuevo@example.com' }], key)
+  await invitations.create(retry.people, key, crypto.randomUUID())
+  const revoked = []
+  await invitations.finishRevocations(async (ids) => revoked.push(...ids))
+  await invitations.finishRevocations(async (ids) => revoked.push(...ids))
+  assert.deepEqual(revoked, [ana.id])
+
   const newcomer = [{ name: 'Otra Ana', email: ana.email }]
   const [other] = await invitations.create(newcomer, key, crypto.randomUUID())
   assert.notEqual(other.id, ana.id)

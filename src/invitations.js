@@ -49,6 +49,16 @@ export class Invitations {
     sql.exec(`CREATE TABLE IF NOT EXISTS speaker_mail (
       participant TEXT PRIMARY KEY, attempted INTEGER NOT NULL, error TEXT
     )`)
+    sql.exec('CREATE TABLE IF NOT EXISTS speaker_revocations (participant TEXT PRIMARY KEY)')
+  }
+
+  // Revocations stay pending until every connection is closed, so a retry can finish them.
+  async finishRevocations(disconnect) {
+    const ids = this.sql.exec('SELECT participant FROM speaker_revocations').toArray()
+      .map(({ participant }) => participant)
+    if (!ids.length) return
+    await disconnect(ids)
+    for (const id of ids) this.sql.exec('DELETE FROM speaker_revocations WHERE participant=?', id)
   }
 
   recordJoin(id, now = Date.now()) {
@@ -170,6 +180,7 @@ export class Invitations {
         // Whoever received the link at the previous address loses access.
         this.sql.exec('DELETE FROM invitations WHERE participant=?', id)
         this.sql.exec('UPDATE speaker_contacts SET joined=NULL WHERE participant=?', id)
+        this.sql.exec('INSERT OR IGNORE INTO speaker_revocations (participant) VALUES (?)', id)
       }
       if (name && !avatars.has(id)) {
         let code = crypto.getRandomValues(new Uint16Array(1))[0] & 4095
