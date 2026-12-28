@@ -167,7 +167,10 @@ test('Resending keeps the speaker, completes missing addresses and rejects addre
   const sent = await invitations.create(fixed, key, crypto.randomUUID())
   assert.deepEqual(sent.map(({ id }) => id), [ana.id, jose.id])
   assert.equal((await invitations.lookup(sent[0].ticket)).name, ana.name)
-  assert.ok(await invitations.lookup(ana.ticket))
+  assert.equal(await invitations.lookup(ana.ticket), undefined)
+  assert.ok(await invitations.lookup(jose.ticket))
+  const avatar = (await invitations.lookup(jose.ticket)).avatar
+  assert.equal((await invitations.lookup(sent[1].ticket)).avatar, avatar)
   const [again] = await invitations.create(
     [{ name: ana.name, email: 'nuevo@example.com' }], key, crypto.randomUUID())
   assert.equal(again.id, ana.id)
@@ -178,6 +181,12 @@ test('Resending keeps the speaker, completes missing addresses and rejects addre
   assert.equal(row.mailError, 'Falló')
   assert.equal(row.attempted, 1234)
   assert.equal(invitations.speakerStats().invited, 2)
+
+  const newcomer = [{ name: 'Otra Ana', email: ana.email }]
+  const [other] = await invitations.create(newcomer, key, crypto.randomUUID())
+  assert.notEqual(other.id, ana.id)
+  assert.equal((await invitations.create(newcomer, key, crypto.randomUUID()))[0].id, other.id)
+  assert.equal(invitations.speakerStats().invited, 3)
 })
 
 test('One rejected address does not block the rest and quota errors are explained', async (t) => {

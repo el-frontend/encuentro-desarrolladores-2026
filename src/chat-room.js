@@ -56,6 +56,11 @@ export class ChatRoom extends DurableObject {
     return new Response(null, { status: 101, webSocket: client })
   }
 
+  disconnect(ids) {
+    for (const socket of this.ctx.getWebSockets())
+      if (ids.includes(socket.deserializeAttachment()?.id)) socket.close(4001, 'Invitation replaced')
+  }
+
   admit(socket, member) {
     socket.serializeAttachment(member)
     const messages = this.ctx.storage.sql

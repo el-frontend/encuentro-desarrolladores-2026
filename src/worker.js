@@ -378,6 +378,12 @@ export class EventRoom extends DurableObject {
     if (!user.screen) this.presence({ only: user.spectator ? ws : undefined })
   }
 
+  async disconnect(ids) {
+    for (const [socket, user] of this.sessions)
+      if (ids.includes(user.id)) socket.close(4001, 'Invitation replaced')
+    await this.env.CHAT.getByName('participantes-2026').disconnect(ids)
+  }
+
   async invite(ws, msg, budget) {
     const screen = msg.type === 'screenLink'
     const spectator = msg.type === 'spectatorLink'
@@ -407,6 +413,8 @@ export class EventRoom extends DurableObject {
         spectator,
       )
       if (readOnly) return reply({ ticket: entries[0].ticket })
+      const replaced = entries.filter((entry) => entry.replaces).map(({ id }) => id)
+      if (replaced.length) await this.disconnect(replaced)
       this.presence({ hostsOnly: true })
       const { sent, error, errors } = await sendInvitations(this.env.RESEND_API_KEY, entries)
       entries.forEach(({ id }, i) => this.invitations.recordMail(id,

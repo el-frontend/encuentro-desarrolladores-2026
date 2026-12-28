@@ -27,13 +27,20 @@ try {
   const row = (name) => host.locator('.speakerRow').filter({ hasText: name })
   await row('Rosa').getByText('Falló el último envío').waitFor()
   assert.ok(await host.locator('#resendButton').isDisabled())
-  await host.getByLabel('Seleccionar todos').check()
-  await row('Noel').getByRole('checkbox').uncheck()
-  assert.equal(await host.getByLabel('Seleccionar todos').isChecked(), false)
+  await host.getByRole('button', { name: 'Seleccionar todos' }).click()
+  await host.getByRole('button', { name: 'Quitar selección' }).click()
+  assert.ok(await host.locator('#resendButton').isDisabled())
   await host.getByRole('button', { name: 'Los que no han entrado' }).click()
-  await row('Noel').getByRole('checkbox').uncheck()
+  await host.getByRole('button', { name: 'Seleccionar a Noel' }).click()
+  assert.equal(await host.locator('.speakerPick[aria-pressed=true]').count(), 2)
   if (shots) await host.screenshot({ path: shots + '/seleccion.png' })
   await host.click('#resendButton')
+
+  const wrong = await (await browser.newContext()).newPage()
+  await wrong.goto(original)
+  await wrong.check('#ready')
+  await wrong.click('#join')
+  await wrong.locator('#stage').waitFor()
 
   const rosa = host.locator('#resend').getByLabel('Rosa')
   assert.equal(await host.locator('#resend').getByLabel('Noel').count(), 0)
@@ -55,15 +62,14 @@ try {
   assert.equal(await host.locator('#resend').getByLabel('Noel').inputValue(), 'noel@example.com')
   await host.click('#close')
 
-  for (const url of [original, fresh]) {
-    const guest = await (await browser.newContext()).newPage()
-    await guest.goto(url)
-    await guest.getByText('Rosa', { exact: true }).waitFor({ timeout: 6000 })
-  }
+  await wrong.getByText('El enlace no es válido o ya venció.').waitFor({ timeout: 6000 })
+  const guest = await (await browser.newContext()).newPage()
+  await guest.goto(fresh)
+  await guest.getByText('Rosa', { exact: true }).waitFor({ timeout: 6000 })
   await host.setViewportSize({ width: 375, height: 812 })
   assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   if (shots) await host.screenshot({ path: shots + '/movil.png' })
-  console.log('PASS: select speakers, correct an address, resend and keep earlier links valid')
+  console.log('PASS: select speakers, correct an address, resend and revoke the link sent to the previous address')
 } finally {
   await browser.close()
 }

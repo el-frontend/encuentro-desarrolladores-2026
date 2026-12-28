@@ -71,6 +71,7 @@ export class Invitations {
       const id = typeof row?.id === 'string' ? row.id : ''
       const [speaker] = this.sql.exec(`SELECT name FROM invitations
         WHERE participant=? AND screen=0 AND expires>? ORDER BY rowid DESC LIMIT 1`, id, now).toArray()
+      const [contact] = this.sql.exec('SELECT email FROM speaker_contacts WHERE participant=?', id).toArray()
       if (!speaker) return { error: 'Un ponente ya no tiene una invitación vigente. Vuelve a invitarlo.' }
       const { people: [person] } = validateRecipients([{ name: speaker.name, email: row.email }])
       if (!person) return { error: `Revisa el correo de ${speaker.name}.` }
@@ -81,7 +82,7 @@ export class Invitations {
       person.email, id, derived, id).toArray()
       if (taken || people.some((other) => other.id === id || other.email === person.email))
         return { error: `El correo de ${speaker.name} ya pertenece a otro ponente.` }
-      people.push({ ...person, id })
+      people.push({ ...person, id, replaces: contact?.email ? contact.email !== person.email : derived !== id })
     }
     return { people }
   }
@@ -124,18 +125,23 @@ export class Invitations {
     else this.sql.exec('DELETE FROM biographies WHERE participant = ?', id)
   }
 
+  async participantFor(email, sign) {
+    const known = this.sql.exec('SELECT participant FROM speaker_contacts WHERE email=?', email).toArray()[0]
+    if (known) return known.participant
+    const derived = (await sign(['participant', email])).slice(0, 32)
+    // A corrected address no longer belongs to the speaker it was first used for.
+    const [reassigned] = this.sql.exec(
+      'SELECT 1 FROM speaker_contacts WHERE participant=? AND email IS NOT NULL', derived).toArray()
+    return reassigned ? crypto.randomUUID().replaceAll('-', '') : derived
+  }
+
   async create(people, key, batch, spectator = false) {
     const sign = await signer(key)
     // The same batch can be retried without changing the links. A new batch
     // creates new links, but the same email still gets only one ballot.
     const entries = await Promise.all(
       people.map(async (person) => {
-        const id = person
-          ? person.id ??
-            this.sql.exec('SELECT participant FROM speaker_contacts WHERE email=?', person.email)
-              .toArray()[0]?.participant ??
-            (await sign(['participant', person.email])).slice(0, 32)
-          : crypto.randomUUID()
+        const id = person ? person.id ?? (await this.participantFor(person.email, sign)) : crypto.randomUUID()
         const ticket = await sign(['invitation', batch, id, person?.name])
         return { ...person, id, ticket, hash: await digest(ticket) }
       }),
@@ -159,7 +165,12 @@ export class Invitations {
     )
     const used = new Set(avatars.values())
     used.add(moderator.avatar)
-    for (const { hash, id, name, email } of entries) {
+    for (const { hash, id, name, email, replaces } of entries) {
+      if (replaces) {
+        // Whoever received the link at the previous address loses access.
+        this.sql.exec('DELETE FROM invitations WHERE participant=?', id)
+        this.sql.exec('UPDATE speaker_contacts SET joined=NULL WHERE participant=?', id)
+      }
       if (name && !avatars.has(id)) {
         let code = crypto.getRandomValues(new Uint16Array(1))[0] & 4095
         while (used.size < 4096 && used.has(code)) code = (code + 1) % 4096
