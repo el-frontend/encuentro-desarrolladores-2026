@@ -90,6 +90,49 @@ function Summary({ room }) {
   )
 }
 
+function SpeakerRow({ row, selected, toggle, disabled, resend }) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <li className={selected ? 'speakerRow selected' : 'speakerRow'}>
+      <button className="speakerPick" aria-pressed={selected} aria-label={'Seleccionar a ' + row.name} onClick={toggle}>
+        <span className="speakerAvatar">
+          {row.avatar == null ? <Icon name="people" /> : <Avatar code={row.avatar} />}
+          {selected && <span className="speakerCheck"><Icon name="check" /></span>}
+        </span>
+        <span>
+          <b>{row.name}</b>
+          {row.email && <small className="speakerEmail">{row.email}</small>}
+          <small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small>
+          {(!row.email || row.mailError) && (
+            <small className="mailProblem">{row.email ? 'Falló el último envío' : 'Falta el correo'}</small>
+          )}
+        </span>
+      </button>
+      <div className="speakerActions">
+        <button className="ghost" disabled={disabled} aria-label={'Reenviar enlace a ' + row.name}
+          onClick={() => resend([row])}>
+          Reenviar
+        </button>
+        <button className="ghost square" aria-expanded={expanded} aria-label={'Detalles de ' + row.name}
+          onClick={() => setExpanded(!expanded)}>
+          <Icon name="down" />
+        </button>
+      </div>
+      {expanded && (
+        <dl>
+          <dt>Último envío</dt>
+          <dd>{!row.attempted ? 'Sin registro' : row.mailError
+            ? when.format(row.attempted) + ' · ' + row.mailError
+            : when.format(row.attempted) + ' · Aceptado por Resend'}</dd>
+          <dt>Último acceso</dt><dd>{row.joined ? when.format(row.joined) : 'Pendiente'}</dd>
+          <dt>Invitación válida hasta</dt><dd>{when.format(row.expires)}</dd>
+          {row.bio && <><dt>Biografía</dt><dd>{row.bio}</dd></>}
+        </dl>
+      )}
+    </li>
+  )
+}
+
 function Details({ room: { send, status, dashboardDetails, registration, speakerStats }, section, resend }) {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(() => new Set())
@@ -116,14 +159,9 @@ function Details({ room: { send, status, dashboardDetails, registration, speaker
       </div>
       {!registrations && data?.rows.length > 0 && (
         <div className="speakerSelection">
-          <label>
-            <input
-              type="checkbox"
-              checked={chosen.length === data.rows.length}
-              onChange={(event) => select(event.target.checked ? data.rows : [])}
-            />
-            Seleccionar todos
-          </label>
+          <button className="ghost" onClick={() => select(chosen.length === data.rows.length ? [] : data.rows)}>
+            {chosen.length === data.rows.length ? 'Quitar selección' : 'Seleccionar todos'}
+          </button>
           <button className="ghost" onClick={() => select(data.rows.filter((row) => !row.joined))}>
             Los que no han entrado
           </button>
@@ -143,37 +181,10 @@ function Details({ room: { send, status, dashboardDetails, registration, speaker
               <span>{row.contact}</span>
             </li>
           ) : (
-            <li key={row.id} className="speakerRow">
-              <input
-                type="checkbox"
-                aria-label={'Seleccionar a ' + row.name}
-                checked={selected.has(row.id)}
-                onChange={(event) => select(event.target.checked
-                  ? [...chosen, row] : chosen.filter(({ id }) => id !== row.id))}
-              />
-              <details>
-                <summary>
-                  {row.avatar == null ? <Icon name="people" /> : <Avatar code={row.avatar} />}
-                  <span><b>{row.name}</b>
-                    {row.email && <small className="speakerEmail">{row.email}</small>}
-                    <small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small>
-                    {(!row.email || row.mailError) && <small className="mailProblem">{row.email ? 'Falló el último envío' : 'Falta el correo'}</small>}</span>
-                </summary>
-                <dl>
-                  <dt>Último envío</dt>
-                  <dd>{!row.attempted ? 'Sin registro' : row.mailError
-                    ? when.format(row.attempted) + ' · ' + row.mailError
-                    : when.format(row.attempted) + ' · Aceptado por Resend'}</dd>
-                  <dt>Último acceso</dt><dd>{row.joined ? when.format(row.joined) : 'Pendiente'}</dd>
-                  <dt>Invitación válida hasta</dt><dd>{when.format(row.expires)}</dd>
-                  {row.bio && <><dt>Biografía</dt><dd>{row.bio}</dd></>}
-                </dl>
-              </details>
-              <button className="ghost" disabled={!!status} aria-label={'Reenviar enlace a ' + row.name}
-                onClick={() => resend([row])}>
-                Reenviar
-              </button>
-            </li>
+            <SpeakerRow key={row.id} row={row} disabled={!!status} resend={resend}
+              selected={selected.has(row.id)}
+              toggle={() => select(selected.has(row.id)
+                ? chosen.filter(({ id }) => id !== row.id) : [...chosen, row])} />
           ))}
         </ul>
       )}

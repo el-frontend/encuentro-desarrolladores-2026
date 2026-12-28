@@ -52,7 +52,7 @@ try {
   const avatar = await guest.locator('#visitorNote .animal').getAttribute('data-avatar')
   assert.ok(avatar)
   await manage(host, 'Ponentes')
-  await host.locator('.dashboardPeople summary').filter({ hasText: 'Lucía' }).click()
+  await host.getByRole('button', { name: /^Detalles de Lucía/ }).click()
   await host.getByText('lucia@example.com', { exact: true }).waitFor()
   await host.getByText(bio, { exact: true }).waitFor()
   await returnToRoom(host)

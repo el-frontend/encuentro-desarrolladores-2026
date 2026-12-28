@@ -455,7 +455,7 @@ export function ResendLinks({ room, speakers, close }) {
   }
   return (
     <form id="resend" className="linkResult" onSubmit={submit}>
-      <p>Cada persona recibirá un enlace nuevo. Los que ya tenga seguirán funcionando.</p>
+      <p>Cada persona recibirá un enlace nuevo. Si cambias su correo, los enlaces anteriores dejarán de funcionar.</p>
       <div className="linkRows">
         {speakers.map(({ id, name }) => (
           <div className="linkRow" key={id}>

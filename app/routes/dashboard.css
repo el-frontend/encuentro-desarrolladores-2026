@@ -93,8 +93,7 @@
   font: clamp(35px, 5vw, 56px) / 1 Display;
 }
 .dashboardStats section > span,
-.drawPlan li > :last-child,
-.dashboardPeople summary small {
+.drawPlan li > :last-child {
   color: var(--muted);
   font-size: 14px;
 }
@@ -126,8 +125,7 @@
   color: #ffb183;
   font: 14px Mono;
 }
-.dashboardRegistration,
-.dashboardPeople summary {
+.dashboardRegistration {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -144,47 +142,74 @@
   gap: 10px 14px;
   margin-top: 14px;
 }
-.speakerSelection label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.speakerSelection input,
-.speakerRow > input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  flex: none;
-  accent-color: var(--orange);
-}
 .speakerRow {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  padding: 4px 10px;
 }
-.speakerRow > input {
-  margin-top: 22px;
+.speakerRow.selected {
+  background: #ff6b2117;
+  box-shadow: inset 3px 0 var(--orange);
 }
-.speakerRow > details {
-  flex: 1;
-  min-width: 0;
+.speakerPick {
+  justify-content: start;
+  gap: 14px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
-.speakerRow > button {
+.speakerPick:hover {
+  background: #ffffff09;
+}
+.speakerAvatar {
+  position: relative;
+  display: grid;
   flex: none;
-  align-self: flex-start;
-  margin-top: 12px;
 }
-.dashboardPeople summary .speakerEmail {
-  color: var(--paper);
+.speakerCheck {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #1c1c20;
+  border-radius: 50%;
+  background: var(--orange);
+  color: #16110d;
 }
-.dashboardPeople summary .mailProblem {
-  color: #ffad8f;
+.speakerCheck svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3.5;
 }
-.dashboardPeople summary {
-  cursor: pointer;
-}
-.dashboardPeople summary small {
+.speakerPick small {
   display: block;
   margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.speakerPick .speakerEmail {
+  color: var(--paper);
+}
+.speakerPick .mailProblem {
+  color: #ffad8f;
+}
+.speakerActions {
+  display: flex;
+  gap: 8px;
+}
+.speakerActions [aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.speakerRow dl {
+  grid-column: 1 / -1;
+  padding: 6px 4px;
 }
 .dashboardPeople dl {
   margin: 0 0 14px;
@@ -249,6 +274,13 @@
   .dashboardHeader button {
     width: auto;
     padding: 0 9px;
+  }
+  .speakerRow {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 4px 12px;
+  }
+  .speakerActions > :first-child {
+    flex: 1;
   }
   .dashboardPeople dl {
     grid-template-columns: 1fr;
