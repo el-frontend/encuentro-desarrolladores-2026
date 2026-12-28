@@ -90,14 +90,18 @@ function Summary({ room }) {
   )
 }
 
-function Details({ room: { send, status, dashboardDetails }, section }) {
+function Details({ room: { send, status, dashboardDetails, registration, speakerStats }, section }) {
   const [page, setPage] = useState(1)
   const registrations = section === 'registrations'
   const data = dashboardDetails?.section === section && dashboardDetails.page === page
     ? dashboardDetails : null
+  // The server replaces this summary whenever someone registers, is invited or joins.
+  const summary = registrations ? registration : speakerStats
   useEffect(() => {
-    if (!status) send('dashboardDetails', { section, page })
-  }, [page, section, send, status])
+    if (status) return
+    const timer = setTimeout(() => send('dashboardDetails', { section, page }), 150)
+    return () => clearTimeout(timer)
+  }, [page, section, send, status, summary])
 
   return (
     <section className="dashboardCard dashboardDetails">
@@ -181,7 +185,7 @@ export default function Dashboard() {
       <>
         <ContentEditor room={room} initialSection={0} backLabel="Volver al panel"
           back={() => navigate('/dashboard')} />
-        {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+        {room.chatCredentials && <LiveChat credentials={room.chatCredentials} online={room.count} />}
         <RaffleReminder room={room} />
       </>
     )
@@ -247,7 +251,7 @@ export default function Dashboard() {
         </main>
       )}
       {authorized && dialog && <Dialog kind={dialog} room={room} close={() => setDialog(null)} />}
-      {authorized && room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+      {authorized && room.chatCredentials && <LiveChat credentials={room.chatCredentials} online={room.count} />}
       {authorized && <RaffleReminder room={room} />}
     </div>
   )

@@ -1,11 +1,65 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { chatHistoryLimit, chatMessageLimit, participantChatPath, spectatorChatPath } from '../../src/chat'
-import { Icon } from './shared'
+import { discard, watchConnection } from '../live-connection'
+import { Avatar } from './avatar'
+import { Icon, initials } from './shared'
 import './chat.css'
 
 const messageTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' })
+const messageDay = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
+const relativeDay = new Intl.RelativeTimeFormat('es', { numeric: 'auto' })
+const groupWindow = 5 * 60000
 
-export function LiveChat({ credentials, spectators = false, onExpired }) {
+function dayLabel(at) {
+  const day = new Date(at).setHours(0, 0, 0, 0)
+  const days = Math.round((day - new Date().setHours(0, 0, 0, 0)) / 86400000)
+  return days === 0 || days === -1 ? relativeDay.format(days, 'day') : messageDay.format(at)
+}
+
+function hue(name) {
+  let hash = 0
+  for (const letter of name) hash = (hash * 31 + letter.codePointAt(0)) % 360
+  return hash
+}
+
+function together(a, b) {
+  return (
+    !!a && !!b &&
+    a.name === b.name && a.avatar === b.avatar && a.mine === b.mine &&
+    b.at - a.at < groupWindow &&
+    new Date(a.at).toDateString() === new Date(b.at).toDateString()
+  )
+}
+
+function Message({ message, previous, next }) {
+  const { name, avatar, text, at, mine } = message
+  const first = !together(previous, message)
+  const last = !together(message, next)
+  const newDay = !previous || new Date(previous.at).toDateString() !== new Date(at).toDateString()
+  return (
+    <>
+      {newDay && <p className="chatDay">{dayLabel(at)}</p>}
+      <article
+        className={'chatMessage' + (mine ? ' mine' : '') + (first ? ' first' : '') + (last ? ' last' : '')}
+        style={{ '--author': hue(name) }}
+        aria-label={(mine ? 'Tú' : name) + ', ' + messageTime.format(at)}
+      >
+        {!mine && last && (
+          <span className="chatAvatar" aria-hidden="true">
+            {avatar != null ? <Avatar code={avatar} /> : name.match(/\d+$/)?.[0] ?? initials(name)}
+          </span>
+        )}
+        <div className="chatText">
+          {!mine && first && <b>{name}</b>}
+          <p>{text}</p>
+          <time dateTime={new Date(at).toISOString()}>{messageTime.format(at)}</time>
+        </div>
+      </article>
+    </>
+  )
+}
+
+export function LiveChat({ credentials, spectators = false, online, onExpired }) {
   const heading = useId()
   const panel = useId()
   const { key, ticket } = credentials || {}
@@ -16,6 +70,7 @@ export function LiveChat({ credentials, spectators = false, onExpired }) {
   const input = useRef(null)
   const expanded = useRef(false)
   const [open, setOpen] = useState(false)
+  const [away, setAway] = useState(false)
   const [unread, setUnread] = useState(0)
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('Conectando al chat…')
@@ -24,19 +79,18 @@ export function LiveChat({ credentials, spectators = false, onExpired }) {
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
-    let client, retryTimer, lastSeen
+    let client, retryTimer, connection
     let active = true
     let attempt = 0
     const path = spectators ? spectatorChatPath : participantChatPath
     function connect() {
       client = new WebSocket(location.origin.replace(/^http/, 'ws') + path)
       socket.current = client
-      lastSeen = Date.now()
       client.onopen = () => {
         if (!spectators) client.send(JSON.stringify({ type: 'join', key, ticket }))
       }
       client.onmessage = (event) => {
-        lastSeen = Date.now()
+        connection.alive()
         if (event.data === 'pong') return
         const packet = JSON.parse(event.data)
         if (packet.type === 'history') {
@@ -49,54 +103,57 @@ export function LiveChat({ credentials, spectators = false, onExpired }) {
             follow.current = true
             setDraft('')
             setPending(false)
-          } else if (!expanded.current) setUnread((count) => count + 1)
+          } else if (!expanded.current || !follow.current) setUnread((count) => count + 1)
           setMessages((history) => [...history, packet.message].slice(-chatHistoryLimit))
         } else if (packet.type === 'error') {
           setError(packet.text)
           setPending(false)
         }
       }
-      client.onclose = ({ code }) => {
-        if (!active) return
-        socket.current = null
-        setPending(false)
-        if (code === 4029) {
-          setMessages([])
-          setStatus('Demasiados intentos. Vuelve a conectar al chat más tarde.')
-          return
-        }
-        if (code === 4001) {
-          setMessages([])
-          setStatus('La sesión del chat venció. Vuelve a verificar tu acceso.')
-          onExpired?.()
-          return
-        }
-        setStatus('Reconectando al chat…')
-        const wait = Math.min(12000, 500 * 2 ** attempt++)
-        retryTimer = setTimeout(connect, wait + Math.random() * 250)
+      client.onclose = disconnected
+      connection = watchConnection(client, () => {
+        discard(client)
+        disconnected({ code: 1006 })
+      })
+    }
+    function disconnected({ code }) {
+      connection.stop()
+      if (!active) return
+      socket.current = null
+      setPending(false)
+      if (code === 4029) {
+        setMessages([])
+        setStatus('Demasiados intentos. Vuelve a conectar al chat más tarde.')
+        return
       }
+      if (code === 4001) {
+        setMessages([])
+        setStatus('La sesión del chat venció. Vuelve a verificar tu acceso.')
+        onExpired?.()
+        return
+      }
+      setStatus('Reconectando al chat…')
+      const wait = Math.min(12000, 500 * 2 ** attempt++)
+      retryTimer = setTimeout(connect, wait + Math.random() * 250)
     }
     connect()
-    const heartbeat = setInterval(() => {
-      if (Date.now() - lastSeen > 55000) client.close()
-      else if (client.readyState === WebSocket.OPEN) client.send('ping')
-    }, 20000)
     return () => {
       active = false
       clearTimeout(retryTimer)
-      clearInterval(heartbeat)
-      client.onopen = client.onmessage = client.onclose = null
-      client.close()
+      connection.stop()
+      discard(client)
       socket.current = null
     }
   }, [key, ticket, spectators, onExpired])
 
   useEffect(() => {
     if (open && follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [messages, open])
+  }, [messages, open, draft, error])
 
   useEffect(() => {
-    if (open) input.current?.focus()
+    if (!open) return
+    input.current?.focus()
+    return () => launcher.current?.focus()
   }, [open])
 
   function toggle(next) {
@@ -104,8 +161,15 @@ export function LiveChat({ credentials, spectators = false, onExpired }) {
     setOpen(next)
     if (next) {
       follow.current = true
+      setAway(false)
       setUnread(0)
-    } else launcher.current?.focus()
+    }
+  }
+
+  function scrolled({ currentTarget: list }) {
+    follow.current = list.scrollHeight - list.clientHeight - list.scrollTop < 40
+    setAway(!follow.current)
+    if (follow.current) setUnread(0)
   }
 
   function submit(event) {
@@ -119,56 +183,86 @@ export function LiveChat({ credentials, spectators = false, onExpired }) {
 
   const name = 'chat de ' + (spectators ? 'espectadores' : 'participantes')
   return (
-    <div className="chatBubble" onKeyDown={(event) => {
-      if (open && event.key === 'Escape') {
-        event.stopPropagation()
-        toggle(false)
-      }
-    }}>
-      <section className="panel liveChat" id={panel} aria-labelledby={heading} hidden={!open}>
-        <div className="spread chatHeading">
-          <h2 id={heading}>Chat de {spectators ? 'espectadores' : 'participantes'}</h2>
+    <div
+      className={'chatBubble' + (open ? ' open' : '')}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.stopPropagation()
+          toggle(false)
+        }
+      }}
+    >
+      <section className="liveChat" id={panel} aria-labelledby={heading} hidden={!open}>
+        <div className="chatHeading">
+          <span className="chatBadge"><Icon name="chat" /></span>
+          <div className="fill">
+            <h2 id={heading}>Chat de {spectators ? 'espectadores' : 'participantes'}</h2>
+            <p className={'chatStatus' + (status ? ' offline' : '')} role="status">
+              {status || (online ? online + ' en la sala' : 'En línea')}
+            </p>
+          </div>
           <button type="button" className="ghost square" aria-label="Cerrar chat" onClick={() => toggle(false)}>
             <Icon name="close" />
           </button>
         </div>
-        <div
-          className="chatLog"
-          ref={log}
-          role="log"
-          aria-label="Mensajes del chat"
-          tabIndex={0}
-          onScroll={({ currentTarget: list }) => {
-            follow.current = list.scrollHeight - list.clientHeight - list.scrollTop < 40
-          }}
-        >
-          {messages.map(({ id, name, text, at }) => (
-            <article className="chatMessage" key={id}>
-              <div>
-                <b>{name}</b>
-                <time dateTime={new Date(at).toISOString()}>{messageTime.format(at)}</time>
+        <div className="chatBody">
+          <div
+            className="chatLog"
+            ref={log}
+            role="log"
+            aria-label="Mensajes del chat"
+            tabIndex={0}
+            onScroll={scrolled}
+          >
+            {messages.map((message, i) => (
+              <Message
+                key={message.id}
+                message={message}
+                previous={messages[i - 1]}
+                next={messages[i + 1]}
+              />
+            ))}
+            {!status && !messages.length && (
+              <div className="chatEmpty">
+                <Icon name="chat" />
+                <b>Aún no hay mensajes</b>
+                <span>Saluda y empieza la conversación.</span>
               </div>
-              <p>{text}</p>
-            </article>
-          ))}
-          {!status && !messages.length && <p className="chatEmpty">Aún no hay mensajes.</p>}
+            )}
+          </div>
+          {away && (
+            <button
+              type="button"
+              className="chatLatest"
+              aria-label={'Ir a los últimos mensajes' + (unread ? `, ${unread} sin leer` : '')}
+              onClick={() => log.current.scrollTo({ top: log.current.scrollHeight })}
+            >
+              <Icon name="down" />
+              {!!unread && <span className="chatUnread">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+          )}
         </div>
-        {status && <p className="chatStatus" role="status">{status}</p>}
-        {error && <p className="chatStatus" role="alert">{error}</p>}
+        {error && <p className="chatError" role="alert">{error}</p>}
         <form className="chatComposer" onSubmit={submit}>
-          <input
+          <textarea
             ref={input}
+            rows={1}
             aria-label="Mensaje"
             placeholder="Escribe un mensaje"
+            enterKeyHint="send"
             maxLength={chatMessageLimit}
             autoComplete="off"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setDraft(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              submit(event)
+            }}
             readOnly={pending}
             required
           />
-          <button className="primary" disabled={!!status || pending || !draft.trim()}>
-            Enviar
+          <button className="primary" aria-label="Enviar" disabled={!!status || pending || !draft.trim()}>
+            <Icon name="send" />
           </button>
         </form>
       </section>

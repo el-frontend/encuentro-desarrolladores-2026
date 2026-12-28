@@ -20,6 +20,8 @@ const paths = {
   close: 'M5 5l14 14M19 5 5 19',
   mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 7v4m-4 0h8',
   arrow: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  send: 'M12 20V5m-7 7 7-7 7 7',
 }
 export const pad = (n) => String(n).padStart(2, '0')
 export const fmt = (ms, hours = false) => {

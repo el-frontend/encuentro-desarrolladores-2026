@@ -44,6 +44,7 @@ export async function invite(host, guest, screen, shots, bio = '') {
   await guest.locator('#stage').waitFor()
   assert.equal(guest.url(), origin + '/')
   assert.match(await guest.locator('#visitorNote').textContent(), /Lucía/)
+  await host.locator('.dashboardPeople li').filter({ hasText: 'Lucía' }).getByText('Entró a la sala').waitFor()
   await host.getByRole('link', { name: 'Directo', exact: true }).click()
   await host.getByRole('button', { name: 'Pantalla limpia para OBS' }).click()
   await host.click('#screenLink button')
