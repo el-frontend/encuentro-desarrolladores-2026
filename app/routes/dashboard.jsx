@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { rafflePlan } from '../../src/raffle-plan'
 import { slides } from '../../src/agenda'
@@ -92,20 +92,24 @@ function Summary({ room }) {
 
 function SpeakerRow({ row, selected, toggle, disabled, resend }) {
   const [expanded, setExpanded] = useState(false)
+  const details = useId()
   return (
     <li className={selected ? 'speakerRow selected' : 'speakerRow'}>
-      <button className="speakerPick" aria-pressed={selected} aria-label={'Seleccionar a ' + row.name} onClick={toggle}>
+      <button className="speakerPick" aria-pressed={selected} aria-label={'Seleccionar a ' + row.name}
+        aria-describedby={details} onClick={toggle}>
         <span className="speakerAvatar">
           {row.avatar == null ? <Icon name="people" /> : <Avatar code={row.avatar} />}
           {selected && <span className="speakerCheck"><Icon name="check" /></span>}
         </span>
         <span>
           <b>{row.name}</b>
-          {row.email && <small className="speakerEmail">{row.email}</small>}
-          <small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small>
-          {(!row.email || row.mailError) && (
-            <small className="mailProblem">{row.email ? 'Falló el último envío' : 'Falta el correo'}</small>
-          )}
+          <span id={details}>
+            {row.email && <small className="speakerEmail">{row.email}</small>}{' '}
+            <small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small>{' '}
+            {(!row.email || row.mailError) && (
+              <small className="mailProblem">{row.email ? 'Falló el último envío' : 'Falta el correo'}</small>
+            )}
+          </span>
         </span>
       </button>
       <div className="speakerActions">

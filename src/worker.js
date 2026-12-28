@@ -413,8 +413,7 @@ export class EventRoom extends DurableObject {
         spectator,
       )
       if (readOnly) return reply({ ticket: entries[0].ticket })
-      const replaced = entries.filter((entry) => entry.replaces).map(({ id }) => id)
-      if (replaced.length) await this.disconnect(replaced)
+      await this.invitations.finishRevocations((ids) => this.disconnect(ids))
       this.presence({ hostsOnly: true })
       const { sent, error, errors } = await sendInvitations(this.env.RESEND_API_KEY, entries)
       entries.forEach(({ id }, i) => this.invitations.recordMail(id,
