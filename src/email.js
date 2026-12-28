@@ -43,7 +43,21 @@ export function invitationEmail(name, email, ticket) {
   }
 }
 
-export async function sendInvitations(apiKey, entries, request = fetch) {
+function rejection(status, { name = '', message = '' }) {
+  if (name === 'daily_quota_exceeded' || name === 'monthly_quota_exceeded')
+    return 'Se agotó el cupo de correos de Resend. Amplía el plan o copia los enlaces.'
+  if (status === 429) return 'Resend recibió demasiadas solicitudes. Espera un momento y reintenta.'
+  if (status === 401 || /api key/i.test(name + message))
+    return 'La clave de Resend no es válida o no está activa. Revisa RESEND_API_KEY.'
+  if (status === 403)
+    return 'Resend no permite enviar desde elfrontend.com. Revisa que el dominio esté verificado.'
+  if (status >= 500) return 'Resend no está disponible. Reintenta en unos minutos.'
+  return 'Resend rechazó el envío. Revisa las direcciones, el remitente y la clave de envío.'
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export async function sendInvitations(apiKey, entries, request = fetch, wait = pause) {
   if (!apiKey) return { error: 'Falta configurar RESEND_API_KEY. Puedes copiar los enlaces.' }
   const multiple = entries.length > 1
   const messages = entries.map(({ name, email, ticket }) => invitationEmail(name, email, ticket))
@@ -61,15 +75,34 @@ export async function sendInvitations(apiKey, entries, request = fetch) {
       body: JSON.stringify(multiple ? messages : messages[0]),
       signal: AbortSignal.timeout(15000),
     })
-    if (!response.ok)
-      return {
-        error:
-          'Resend rechazó el envío. Revisa las direcciones, el remitente y la clave de envío.',
-      }
+    if (!response.ok) {
+      const detail = (await response.json().catch(() => null)) ?? {}
+      const badRequest = response.status === 400 || response.status === 422
+      // One invalid address rejects the whole batch, so isolate it.
+      if (multiple && badRequest && !/api key/i.test(detail.message))
+        return await sendIndividually(apiKey, entries, request, wait)
+      return { error: rejection(response.status, detail) }
+    }
     const data = await response.json()
     const receipts = multiple ? data.data : [data]
     return { sent: entries.map((_, i) => !!receipts[i]?.id) }
   } catch {
     return { error: 'No se pudo confirmar el envío. Puedes reintentarlo o copiar los enlaces.' }
+  }
+}
+
+async function sendIndividually(apiKey, entries, request, wait) {
+  const results = []
+  for (const entry of entries) {
+    // Stay below Resend's per-second request limit.
+    if (results.length) await wait(500)
+    results.push(await sendInvitations(apiKey, [entry], request))
+  }
+  const errors = results.map(({ error }) => error)
+  const failed = errors.filter(Boolean)
+  return {
+    sent: results.map(({ sent }) => !!sent?.[0]),
+    errors,
+    ...(failed.length && { error: failed[0] }),
   }
 }

@@ -67,6 +67,7 @@ Luis Díaz,luis@example.com
 ```
 
 2. Revisa la lista antes de enviar. Se rechazan direcciones duplicadas y nombres de más de 50 caracteres. Cada persona recibe un correo individual con su enlace. En el resultado puedes copiar cada enlace y reintentar los envíos pendientes. El estado de envío indica que Resend aceptó el correo.
+   Para reenviar enlaces, pulsa **Reenviar** junto a una persona en **Ponentes**, o marca a varias y pulsa **Reenviar enlace**. Puedes completar o corregir su correo antes de enviarlo. Conservan su nombre, avatar y votos, y los enlaces anteriores siguen funcionando.
 3. El enlace muestra el nombre asignado por moderación y un avatar de animal. La persona puede escribir una biografía de hasta 160 caracteres antes de marcar **Estoy listo** y pulsar **Entrar a la sala**. El nombre queda fijo. Al recargar la misma pestaña se recupera el acceso. Para entrar en otro dispositivo hay que abrir el enlace original.
 4. La sala empieza en **Modo ensayo**. Los invitados pueden probar los controles de participación, las votaciones y los turnos. **Probar reloj** solo mueve los cronómetros del ensayo.
 5. En **Invitar → Visitantes → Crear enlace de visitante**, copia la URL para compartirla. Los visitantes pueden seguir la diapositiva, votar en la Tier List y responder las preguntas rápidas. El voto se guarda por navegador mediante una cookie y se recupera al recargar. Se necesitan cookies habilitadas. El recuento de visitantes se mantiene aparte del de las personas invitadas a la sala.

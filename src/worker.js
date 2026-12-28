@@ -9,7 +9,7 @@ import { sponsors } from './brands/index.js'
 import { Raffles } from './raffles.js'
 import { RaffleAccess } from './raffle-access.js'
 import { Invitations } from './invitations.js'
-import { validateRecipients } from './recipients.js'
+import { maxInvites, validateRecipients } from './recipients.js'
 import { sendInvitations } from './email.js'
 import { tourAsset } from './tour.js'
 import { participantChatPath, spectatorChatPath } from './chat.js'
@@ -383,8 +383,16 @@ export class EventRoom extends DurableObject {
     const spectator = msg.type === 'spectatorLink'
     const readOnly = screen || spectator
     const reply = (data) => deliver(ws, { type: 'invitation', screen, spectator, ...data })
-    const { people, errors } = readOnly ? {} : validateRecipients(msg.people)
-    if (!readOnly && errors.length) return reply({ error: errors[0] })
+    let people
+    if (msg.type === 'resend') {
+      const recipients = await this.invitations.resendRecipients(msg.people, this.env.HOST_KEY)
+      if (recipients.error) return reply({ error: recipients.error })
+      people = recipients.people
+    } else if (!readOnly) {
+      const recipients = validateRecipients(msg.people)
+      if (recipients.errors.length) return reply({ error: recipients.errors[0] })
+      people = recipients.people
+    }
     if (!readOnly && (typeof msg.batch !== 'string' || !/^[a-f0-9-]{36}$/.test(msg.batch)))
       return reply({ error: 'Vuelve a crear la invitación.' })
     if (budget.sending || (!readOnly && Date.now() - (budget.lastInvite || 0) < 1000))
@@ -400,7 +408,10 @@ export class EventRoom extends DurableObject {
       )
       if (readOnly) return reply({ ticket: entries[0].ticket })
       this.presence({ hostsOnly: true })
-      const { sent, error } = await sendInvitations(this.env.RESEND_API_KEY, entries)
+      const { sent, error, errors } = await sendInvitations(this.env.RESEND_API_KEY, entries)
+      entries.forEach(({ id }, i) => this.invitations.recordMail(id,
+        sent?.[i] ? null : errors?.[i] ?? error ?? 'Resend no confirmó el envío.'))
+      this.presence({ hostsOnly: true })
       reply({
         error,
         items: entries.map(({ ticket, email }, i) => ({ ticket, email, sent: !!sent?.[i] })),
@@ -441,7 +452,7 @@ export class EventRoom extends DurableObject {
     if (command === 'forbidden') return
     if (msg.type === 'dashboardDetails') {
       const { section, page } = msg
-      const size = 25
+      const size = section === 'speakers' ? maxInvites : 25
       const rows = section === 'registrations'
         ? this.raffles.registrationsPage(page, size)
         : this.invitations.speakersPage(page, size)
@@ -488,7 +499,7 @@ export class EventRoom extends DurableObject {
       for (const peer of this.sessions.keys()) deliver(peer, { type: 'confetti', seed })
       return
     }
-    if (msg.type === 'invite' || msg.type === 'screenLink' || msg.type === 'spectatorLink') {
+    if (msg.type === 'invite' || msg.type === 'resend' || msg.type === 'screenLink' || msg.type === 'spectatorLink') {
       if (user.host) return this.invite(ws, msg, budget)
       return
     }

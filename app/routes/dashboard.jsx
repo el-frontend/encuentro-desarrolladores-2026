@@ -90,11 +90,14 @@ function Summary({ room }) {
   )
 }
 
-function Details({ room: { send, status, dashboardDetails, registration, speakerStats }, section }) {
+function Details({ room: { send, status, dashboardDetails, registration, speakerStats }, section, resend }) {
   const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState(() => new Set())
   const registrations = section === 'registrations'
   const data = dashboardDetails?.section === section && dashboardDetails.page === page
     ? dashboardDetails : null
+  const chosen = registrations ? [] : data?.rows.filter((row) => selected.has(row.id)) ?? []
+  const select = (rows) => setSelected(new Set(rows.map((row) => row.id)))
   // The server replaces this summary whenever someone registers, is invited or joins.
   const summary = registrations ? registration : speakerStats
   useEffect(() => {
@@ -111,6 +114,25 @@ function Details({ room: { send, status, dashboardDetails, registration, speaker
           Actualizar
         </button>
       </div>
+      {!registrations && data?.rows.length > 0 && (
+        <div className="speakerSelection">
+          <label>
+            <input
+              type="checkbox"
+              checked={chosen.length === data.rows.length}
+              onChange={(event) => select(event.target.checked ? data.rows : [])}
+            />
+            Seleccionar todos
+          </label>
+          <button className="ghost" onClick={() => select(data.rows.filter((row) => !row.joined))}>
+            Los que no han entrado
+          </button>
+          <button className="primary" id="resendButton" disabled={!!status || !chosen.length}
+            onClick={() => resend(chosen)}>
+            Reenviar enlace ({chosen.length})
+          </button>
+        </div>
+      )}
       {!data ? <p role="status">Consultando la lista…</p> : data.rows.length === 0 ? (
         <p className="note">{registrations ? 'Aún no hay personas inscritas.' : 'Aún no hay invitaciones vigentes.'}</p>
       ) : (
@@ -121,19 +143,36 @@ function Details({ room: { send, status, dashboardDetails, registration, speaker
               <span>{row.contact}</span>
             </li>
           ) : (
-            <li key={row.id}>
+            <li key={row.id} className="speakerRow">
+              <input
+                type="checkbox"
+                aria-label={'Seleccionar a ' + row.name}
+                checked={selected.has(row.id)}
+                onChange={(event) => select(event.target.checked
+                  ? [...chosen, row] : chosen.filter(({ id }) => id !== row.id))}
+              />
               <details>
                 <summary>
                   {row.avatar == null ? <Icon name="people" /> : <Avatar code={row.avatar} />}
-                  <span><b>{row.name}</b><small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small></span>
+                  <span><b>{row.name}</b>
+                    {row.email && <small className="speakerEmail">{row.email}</small>}
+                    <small>{row.joined ? 'Entró a la sala' : 'Invitado'}</small>
+                    {(!row.email || row.mailError) && <small className="mailProblem">{row.email ? 'Falló el último envío' : 'Falta el correo'}</small>}</span>
                 </summary>
                 <dl>
-                  <dt>Correo</dt><dd>{row.email || 'Sin correo guardado'}</dd>
+                  <dt>Último envío</dt>
+                  <dd>{!row.attempted ? 'Sin registro' : row.mailError
+                    ? when.format(row.attempted) + ' · ' + row.mailError
+                    : when.format(row.attempted) + ' · Aceptado por Resend'}</dd>
                   <dt>Último acceso</dt><dd>{row.joined ? when.format(row.joined) : 'Pendiente'}</dd>
                   <dt>Invitación válida hasta</dt><dd>{when.format(row.expires)}</dd>
                   {row.bio && <><dt>Biografía</dt><dd>{row.bio}</dd></>}
                 </dl>
               </details>
+              <button className="ghost" disabled={!!status} aria-label={'Reenviar enlace a ' + row.name}
+                onClick={() => resend([row])}>
+                Reenviar
+              </button>
             </li>
           ))}
         </ul>
@@ -174,6 +213,7 @@ export default function Dashboard() {
   const selected = params.get('seccion')
   const tab = Object.hasOwn(tabs, selected) ? selected : 'resumen'
   const [dialog, setDialog] = useState(null)
+  const [speakers, setSpeakers] = useState([])
   const open = (kind) => {
     room.setLink(null)
     setDialog(kind)
@@ -241,7 +281,10 @@ export default function Dashboard() {
                 <button className="primary dashboardInvite" id="inviteButton" onClick={() => open('invite')}>
                   <Icon name="people" /> Invitar
                 </button>
-                <Details key={tab} section="speakers" room={room} />
+                <Details key={tab} section="speakers" room={room} resend={(rows) => {
+                  setSpeakers(rows)
+                  open('resend')
+                }} />
               </>
             )}
             {tab === 'directo' && <LiveSettings room={room} open={open} />}
@@ -250,7 +293,7 @@ export default function Dashboard() {
           </div>
         </main>
       )}
-      {authorized && dialog && <Dialog kind={dialog} room={room} close={() => setDialog(null)} />}
+      {authorized && dialog && <Dialog kind={dialog} room={room} speakers={speakers} close={() => setDialog(null)} />}
       {authorized && room.chatCredentials && <LiveChat credentials={room.chatCredentials} online={room.count} />}
       {authorized && <RaffleReminder room={room} />}
     </div>

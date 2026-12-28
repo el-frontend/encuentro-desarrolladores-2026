@@ -19,7 +19,8 @@
     "test:ui": "node test/browser.js",
     "test:round": "node test/round.js",
     "test:rehearsal": "node test/rehearsal.js",
-    "test:raffles": "node test/raffles.js"
+    "test:raffles": "node test/raffles.js",
+    "test:resend": "node test/resend.js"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.2",
