@@ -405,3 +405,79 @@ export function CreateLink({ room, screen, close }) {
     </>
   )
 }
+
+export function ResendLinks({ room, speakers, close }) {
+  const { link, send, setLink, status } = room
+  const [emails, setEmails] = useState(() =>
+    Object.fromEntries(speakers.map(({ id, email }) => [id, email ?? ''])),
+  )
+  const [batch, setBatch] = useState(null)
+  const disabled = !!status || !!link?.pending
+  const people = speakers.map(({ id }) => ({ id, email: emails[id].trim().toLowerCase() }))
+
+  function dispatch(recipients, id) {
+    setLink({ ...link, pending: true, error: null })
+    send('resend', { people: recipients, batch: id })
+  }
+  function submit(event) {
+    event.preventDefault()
+    // Repeating the same request after a lost connection must not send it twice.
+    const signature = JSON.stringify(people)
+    const id = batch?.signature === signature ? batch.id : crypto.randomUUID()
+    setBatch({ id, signature })
+    dispatch(people, id)
+  }
+
+  if (link?.items) {
+    const pending = people.filter(
+      ({ email }) => !link.items.some((item) => item.email === email && item.sent),
+    )
+    return (
+      <div className="linkResult">
+        <div role="status">
+          <p>{people.length - pending.length} de {people.length} correos aceptados por Resend.</p>
+          {link.error && <p role="alert">{link.error}</p>}
+          <small>Si a alguien no le llega, copia su enlace y envíaselo por otra vía.</small>
+        </div>
+        <div className="linkRows">
+          {link.items.map((item, i) => (
+            <LinkRow item={item} key={item.ticket} id={'resentLink' + i} />
+          ))}
+        </div>
+        {pending.length > 0 && (
+          <button disabled={disabled} onClick={() => dispatch(pending, batch.id)}>
+            {link.pending ? 'Enviando…' : `Reintentar pendientes (${pending.length})`}
+          </button>
+        )}
+        <button className="primary" disabled={disabled} onClick={close}>Cerrar</button>
+      </div>
+    )
+  }
+  return (
+    <form id="resend" className="linkResult" onSubmit={submit}>
+      <p>Cada persona recibirá un enlace nuevo. Los que ya tenga seguirán funcionando.</p>
+      <div className="linkRows">
+        {speakers.map(({ id, name }) => (
+          <div className="linkRow" key={id}>
+            <label htmlFor={'resend-' + id}>{name}</label>
+            <input
+              id={'resend-' + id}
+              type="email"
+              required
+              maxLength={254}
+              autoComplete="off"
+              placeholder="Escribe su correo"
+              disabled={disabled}
+              value={emails[id]}
+              onChange={(event) => setEmails({ ...emails, [id]: event.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+      {link?.error && <p role="alert">{link.error}</p>}
+      <button className="primary" disabled={disabled}>
+        {link?.pending ? 'Enviando…' : `Reenviar enlace (${speakers.length})`}
+      </button>
+    </form>
+  )
+}

@@ -150,3 +150,47 @@ test('Biographies follow the participant across links and can be cleared or purg
     db.close()
   }
 })
+
+test('Resending keeps the speaker, completes missing addresses and rejects addresses in use', async (t) => {
+  const { db, invitations, entries, key } = await batch()
+  t.after(() => db.close())
+  const [ana, jose] = entries
+  db.exec('UPDATE speaker_contacts SET email=NULL')
+  const missing = await invitations.resendRecipients([{ id: ana.id, email: '' }], key)
+  assert.match(missing.error, /Revisa el correo de Luz & Ana/)
+  const taken = await invitations.resendRecipients([{ id: ana.id, email: jose.email }], key)
+  assert.match(taken.error, /ya pertenece a otro ponente/)
+  assert.ok((await invitations.resendRecipients([{ id: 'unknown', email: ana.email }], key)).error)
+
+  const { people: fixed } = await invitations.resendRecipients(
+    [{ id: ana.id, email: 'nuevo@example.com' }, { id: jose.id, email: jose.email }], key)
+  const sent = await invitations.create(fixed, key, crypto.randomUUID())
+  assert.deepEqual(sent.map(({ id }) => id), [ana.id, jose.id])
+  assert.equal((await invitations.lookup(sent[0].ticket)).name, ana.name)
+  assert.ok(await invitations.lookup(ana.ticket))
+  const [again] = await invitations.create(
+    [{ name: ana.name, email: 'nuevo@example.com' }], key, crypto.randomUUID())
+  assert.equal(again.id, ana.id)
+
+  invitations.recordMail(ana.id, 'Falló', 1234)
+  const row = invitations.speakersPage(1, 100).find(({ id }) => id === ana.id)
+  assert.equal(row.email, 'nuevo@example.com')
+  assert.equal(row.mailError, 'Falló')
+  assert.equal(row.attempted, 1234)
+  assert.equal(invitations.speakerStats().invited, 2)
+})
+
+test('One rejected address does not block the rest and quota errors are explained', async (t) => {
+  const { db, entries } = await batch()
+  t.after(() => db.close())
+  const invalid = () => Response.json({ name: 'validation_error', message: 'Invalid to' }, { status: 422 })
+  const result = await sendInvitations('test', entries, async (url, init) => {
+    if (url.endsWith('/batch')) return invalid()
+    return JSON.parse(init.body).to[0] === entries[0].email ? invalid() : Response.json({ id: 'two' })
+  }, async () => {})
+  assert.deepEqual(result.sent, [false, true])
+  assert.ok(result.errors[0] && !result.errors[1])
+  const quota = await sendInvitations('test', entries, async () =>
+    Response.json({ name: 'daily_quota_exceeded' }, { status: 429 }))
+  assert.match(quota.error, /cupo/)
+})

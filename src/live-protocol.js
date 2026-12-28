@@ -54,6 +54,7 @@ const host = {
   content: ({ id, section, value, contentRevision }) =>
     text(id) && (text(section) || integer(section)) && Array.isArray(value) && integer(contentRevision),
   invite: ({ batch, people }) => text(batch) && Array.isArray(people),
+  resend: ({ batch, people }) => text(batch) && Array.isArray(people),
   screenLink: () => true,
   spectatorLink: () => true,
   confetti: () => true,

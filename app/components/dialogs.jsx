@@ -3,7 +3,7 @@ import { youtubeLink } from '../../src/youtube'
 import { Avatar } from './avatar'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, initials } from './shared'
-import { BioField, CreateLink } from './access'
+import { BioField, CreateLink, ResendLinks } from './access'
 import { TourPlayer } from './tour'
 
 const titles = {
@@ -15,6 +15,7 @@ const titles = {
   reset: 'Reiniciar encuentro',
   replay: 'Repetir ronda',
   invite: 'Invitar al encuentro',
+  resend: 'Reenviar enlaces',
   screenLink: 'Pantalla limpia',
   goLive: 'Empezar encuentro',
 }
@@ -71,7 +72,7 @@ function People({ roster, speak }) {
   )
 }
 
-export function Dialog({ kind, close, room }) {
+export function Dialog({ kind, close, room, speakers }) {
   const ref = useRef(null)
   useEffect(() => {
     const modal = ref.current
@@ -141,6 +142,8 @@ export function Dialog({ kind, close, room }) {
           <TourPlayer autoPlay />
         ) : kind === 'invite' || kind === 'screenLink' ? (
           <CreateLink room={room} screen={kind === 'screenLink'} close={close} />
+        ) : kind === 'resend' ? (
+          <ResendLinks room={room} speakers={speakers} close={close} />
         ) : kind === 'speaker' ? (
           <People roster={room.roster} speak={speak} />
         ) : (

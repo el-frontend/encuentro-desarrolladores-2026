@@ -137,6 +137,48 @@
 .dashboardRegistration b {
   flex: none;
 }
+.speakerSelection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+.speakerSelection label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.speakerSelection input,
+.speakerRow > input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--orange);
+}
+.speakerRow {
+  display: flex;
+  gap: 12px;
+}
+.speakerRow > input {
+  margin-top: 22px;
+}
+.speakerRow > details {
+  flex: 1;
+  min-width: 0;
+}
+.speakerRow > button {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 12px;
+}
+.dashboardPeople summary .speakerEmail {
+  color: var(--paper);
+}
+.dashboardPeople summary .mailProblem {
+  color: #ffad8f;
+}
 .dashboardPeople summary {
   cursor: pointer;
 }
