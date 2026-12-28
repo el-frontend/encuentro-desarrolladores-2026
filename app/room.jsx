@@ -188,6 +188,8 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
     function onKey(e) {
       if (
         dialog ||
+        document.querySelector('.liveChat:modal') ||
+        e.target.closest('.liveChat') ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||

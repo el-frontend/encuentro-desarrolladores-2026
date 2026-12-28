@@ -103,8 +103,8 @@ try {
   await participant.click('#join')
   await host.click('#close')
   await returnToRoom(host)
-  const participantChat = participant.getByRole('region', { name: 'Chat de participantes' })
-  const hostChat = host.getByRole('region', { name: 'Chat de participantes' })
+  const participantChat = participant.getByRole('dialog', { name: 'Chat de participantes' })
+  const hostChat = host.getByRole('dialog', { name: 'Chat de participantes' })
   for (const tab of [participant, host])
     await tab.getByRole('button', { name: /Abrir chat de participantes/ }).click()
   async function sendChat(section, text) {
@@ -293,8 +293,8 @@ try {
   await getCode(another, 'diego@example.com')
   await button(another, 'Verificar y apuntarme').click()
   await another.locator('.myTicket').getByText('N.º 02').waitFor()
-  const viewerChat = viewer.getByRole('region', { name: 'Chat de espectadores' })
-  const anotherChat = another.getByRole('region', { name: 'Chat de espectadores' })
+  const viewerChat = viewer.getByRole('dialog', { name: 'Chat de espectadores' })
+  const anotherChat = another.getByRole('dialog', { name: 'Chat de espectadores' })
   for (const tab of [viewer, another])
     await tab.getByRole('button', { name: /Abrir chat de espectadores/ }).click()
   const viewerText = 'Saludos desde la sala de espectadores'
