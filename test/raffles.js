@@ -111,7 +111,7 @@ try {
     const input = section.getByRole('textbox', { name: 'Mensaje' })
     await input.fill(text)
     await button(section, 'Enviar').click()
-    await section.getByText(text, { exact: true }).waitFor()
+    await section.getByRole('log').getByText(text, { exact: true }).waitFor()
     assert.equal(await input.inputValue(), '')
   }
   const participantText = 'Mensaje de la sala de participantes <b>sin HTML</b>'

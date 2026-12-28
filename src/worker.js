@@ -137,12 +137,12 @@ export class EventRoom extends DurableObject {
       const { ok, retryAfter } = this.checkHost(network, key)
       if (retryAfter) return { retryAfter }
       return ok
-        ? { id: 'moderator', name: moderator.name, expires: Number.MAX_SAFE_INTEGER }
+        ? { id: 'moderator', name: moderator.name, avatar: moderator.avatar, expires: Number.MAX_SAFE_INTEGER }
         : null
     }
     const person = await this.invitations.lookup(ticket)
     if (!person || person.screen || person.spectator) return null
-    return { id: person.id, name: person.name, expires: person.expires }
+    return { id: person.id, name: person.name, avatar: person.avatar, expires: person.expires }
   }
 
   async spectatorChatMember(cookie) {

@@ -281,7 +281,7 @@ export default function Room({ screen = false, spectator = false, publicRaffle }
         </div>
         {!screen && <Panels room={room} open={open} />}
       </main>
-      {room.chatCredentials && <LiveChat credentials={room.chatCredentials} />}
+      {room.chatCredentials && <LiveChat credentials={room.chatCredentials} online={room.count} />}
       {host && <RaffleReminder room={room} />}
       {presenting && (
         <button id="back" aria-label="Salir de presentación" onClick={present}>

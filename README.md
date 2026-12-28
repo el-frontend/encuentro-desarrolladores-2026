@@ -113,7 +113,9 @@ Para probar sin enviar correos, deja vacía `RESEND_API_KEY`, ejecuta `npm run c
 
 Las personas invitadas y moderación abren el chat con el botón circular de la esquina inferior derecha. Las personas inscritas al sorteo tienen otro chat flotante en **Sorteos** y aparecen con su número de inscripción. Si caduca su sesión y la inscripción está cerrada, pueden volver a comprobar su correo en **Ya estoy inscrito. Entrar al chat**.
 
-Cada sala usa una instancia SQLite de `ChatRoom` y conserva sus últimos 100 mensajes. Al reconectar, el navegador vuelve a cargar el historial de su sala.
+Cada sala usa una instancia SQLite de `ChatRoom` y conserva sus últimos 100 mensajes. Al reconectar, el navegador vuelve a cargar el historial de su sala. Los mensajes se envían con la tecla **Intro** o con el botón de la flecha.
+
+La sala y el chat comprueban su conexión cada 15 segundos, al recuperar la red y al volver a la pestaña. Si no hay respuesta en 10 segundos, abren una conexión nueva para que la lista de participantes y los mensajes sigan al día.
 
 ## Editor del encuentro
 

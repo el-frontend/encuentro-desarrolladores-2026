@@ -20,8 +20,12 @@ export class ChatRoom extends DurableObject {
       author TEXT NOT NULL,
       name TEXT NOT NULL,
       text TEXT NOT NULL,
-      at INTEGER NOT NULL
+      at INTEGER NOT NULL,
+      avatar INTEGER
     )`)
+    const columns = ctx.storage.sql.exec('PRAGMA table_info(chat_messages)').toArray()
+    if (!columns.some(({ name }) => name === 'avatar'))
+      ctx.storage.sql.exec('ALTER TABLE chat_messages ADD COLUMN avatar INTEGER')
     ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS chat_author ON chat_messages(author, id)')
     for (const socket of ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.OPEN && !socket.deserializeAttachment()?.id)
@@ -55,9 +59,13 @@ export class ChatRoom extends DurableObject {
   admit(socket, member) {
     socket.serializeAttachment(member)
     const messages = this.ctx.storage.sql
-      .exec('SELECT id, name, text, at FROM chat_messages ORDER BY id DESC LIMIT ?', chatHistoryLimit)
+      .exec(
+        'SELECT id, author, name, avatar, text, at FROM chat_messages ORDER BY id DESC LIMIT ?',
+        chatHistoryLimit,
+      )
       .toArray()
       .reverse()
+      .map(({ author, ...message }) => ({ ...message, mine: author === member.id }))
     deliver(socket, { type: 'history', messages })
   }
 
@@ -100,9 +108,10 @@ export class ChatRoom extends DurableObject {
     if (last && now - last.at < 1000)
       return deliver(socket, { type: 'error', text: 'Espera un segundo antes de enviar otro mensaje.' })
     const message = sql.exec(
-      'INSERT INTO chat_messages (author, name, text, at) VALUES (?, ?, ?, ?) RETURNING id, name, text, at',
+      'INSERT INTO chat_messages (author, name, avatar, text, at) VALUES (?, ?, ?, ?, ?) RETURNING id, name, avatar, text, at',
       member.id,
       member.name,
+      member.avatar ?? null,
       text,
       now,
     ).one()
@@ -111,7 +120,11 @@ export class ChatRoom extends DurableObject {
       const recipient = peer.deserializeAttachment()
       if (!recipient?.id || peer.readyState !== WebSocket.OPEN) continue
       if (recipient.expires <= now) peer.close(4001, 'Session expired')
-      else deliver(peer, { type: 'message', message, own: peer === socket })
+      else deliver(peer, {
+        type: 'message',
+        message: { ...message, mine: recipient.id === member.id },
+        own: peer === socket,
+      })
     }
   }
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { initial, snapshot, questionAt, roundDuration } from '../src/state'
 import { questionMs } from '../src/agenda'
 import { useModeration } from './moderation'
+import { discard, watchConnection } from './live-connection'
 
 function useRoundClock({ state, offset, results }) {
   const start = state.roundStart
@@ -174,18 +175,17 @@ export function useRoom(screen, spectator, admin = false) {
     let active = true,
       retry = 0,
       timeout,
-      lastSeen = 0,
+      connection,
       client
     function connect() {
       client = new WebSocket(
         (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live',
       )
       client.onopen = () => {
-        lastSeen = Date.now()
         client.send(JSON.stringify(join))
       }
       client.onmessage = (event) => {
-        lastSeen = Date.now()
+        connection.alive()
         if (event.data === 'pong') return
         const packet = JSON.parse(event.data)
         switch (packet.type) {
@@ -205,7 +205,7 @@ export function useRoom(screen, spectator, admin = false) {
             setAdmitted(true)
             retry = 0
             socket.current = client
-            setData({ ...packet, offset: packet.now - lastSeen })
+            setData({ ...packet, offset: packet.now - Date.now() })
             setStatus('')
             break
           case 'sponsors':
@@ -256,37 +256,37 @@ export function useRoom(screen, spectator, admin = false) {
             break
         }
       }
-      client.onclose = (event) => {
-        if (!active) return
-        socket.current = null
-        setBrands(null)
-        if (event.code === 4003 || event.code === 4001 || event.code === 4029) {
-          if (access.key) setKey('')
-          if (!admin) remember(savedKey, null)
-          enter(null)
-          if (event.code === 4003) notice('Clave incorrecta o sin configurar.')
-          else if (event.code === 4029) notice('Demasiados intentos. Vuelve a intentarlo más tarde.')
-          else
-            setInvitation({ error: 'El enlace no es válido o ya venció. Solicita uno nuevo.' })
-          return
-        }
-        setLink(null)
-        setStatus('Reconectando a la sala…')
-        timeout = setTimeout(connect, Math.min(12000, 500 * 2 ** retry++))
+      client.onclose = disconnected
+      connection = watchConnection(client, () => {
+        discard(client)
+        disconnected({ code: 1006 })
+      })
+    }
+    function disconnected(event) {
+      connection.stop()
+      if (!active) return
+      socket.current = null
+      setBrands(null)
+      if (event.code === 4003 || event.code === 4001 || event.code === 4029) {
+        if (access.key) setKey('')
+        if (!admin) remember(savedKey, null)
+        enter(null)
+        if (event.code === 4003) notice('Clave incorrecta o sin configurar.')
+        else if (event.code === 4029) notice('Demasiados intentos. Vuelve a intentarlo más tarde.')
+        else
+          setInvitation({ error: 'El enlace no es válido o ya venció. Solicita uno nuevo.' })
+        return
       }
+      setLink(null)
+      setStatus('Reconectando a la sala…')
+      timeout = setTimeout(connect, Math.min(12000, 500 * 2 ** retry++))
     }
     connect()
-    const heartbeat = setInterval(() => {
-      if (client.readyState !== WebSocket.OPEN) return
-      if (Date.now() - lastSeen > 55000) client.close()
-      else client.send('ping')
-    }, 20000)
     return () => {
       active = false
-      clearInterval(heartbeat)
+      connection.stop()
       clearTimeout(timeout)
-      client.onopen = client.onmessage = client.onclose = null
-      client.close()
+      discard(client)
       socket.current = null
     }
   }, [access, admin, screen, spectator, notice, savedKey, enter, receiveRaffle, setKey])
