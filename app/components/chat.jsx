@@ -9,6 +9,8 @@ const messageTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-
 const messageDay = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
 const relativeDay = new Intl.RelativeTimeFormat('es', { numeric: 'auto' })
 const groupWindow = 5 * 60000
+// Matches the full-screen layout in chat.css.
+const fullScreen = '(max-width: 630px)'
 
 function dayLabel(at) {
   const day = new Date(at).setHours(0, 0, 0, 0)
@@ -64,6 +66,7 @@ export function LiveChat({ credentials, spectators = false, online, onExpired })
   const panel = useId()
   const { key, ticket } = credentials || {}
   const socket = useRef(null)
+  const box = useRef(null)
   const log = useRef(null)
   const follow = useRef(true)
   const launcher = useRef(null)
@@ -147,14 +150,31 @@ export function LiveChat({ credentials, spectators = false, online, onExpired })
   }, [key, ticket, spectators, onExpired])
 
   useEffect(() => {
-    if (open && follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [messages, open, draft, error])
+    if (!open) return
+    const dialog = box.current
+    const covering = window.matchMedia(fullScreen)
+    function show() {
+      const { activeElement } = document
+      const { scrollTop } = log.current
+      dialog.close()
+      if (covering.matches) dialog.showModal()
+      else dialog.show()
+      log.current.scrollTop = scrollTop
+      if (dialog.contains(activeElement)) activeElement.focus()
+      else input.current.focus()
+    }
+    show()
+    covering.addEventListener('change', show)
+    return () => {
+      covering.removeEventListener('change', show)
+      dialog.close()
+      launcher.current?.focus()
+    }
+  }, [open])
 
   useEffect(() => {
-    if (!open) return
-    input.current?.focus()
-    return () => launcher.current?.focus()
-  }, [open])
+    if (open && follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [messages, open, draft, error])
 
   function toggle(next) {
     expanded.current = next
@@ -192,7 +212,16 @@ export function LiveChat({ credentials, spectators = false, online, onExpired })
         }
       }}
     >
-      <section className="liveChat" id={panel} aria-labelledby={heading} hidden={!open}>
+      <dialog
+        className="liveChat"
+        id={panel}
+        ref={box}
+        aria-labelledby={heading}
+        onCancel={(event) => {
+          event.preventDefault()
+          toggle(false)
+        }}
+      >
         <div className="chatHeading">
           <span className="chatBadge"><Icon name="chat" /></span>
           <div className="fill">
@@ -265,7 +294,7 @@ export function LiveChat({ credentials, spectators = false, online, onExpired })
             <Icon name="send" />
           </button>
         </form>
-      </section>
+      </dialog>
       <button
         type="button"
         ref={launcher}

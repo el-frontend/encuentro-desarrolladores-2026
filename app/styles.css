@@ -634,7 +634,7 @@ h3 {
   margin: 0;
   font-size: 21px;
 }
-dialog p {
+dialog:where(:not(.liveChat)) p {
   margin: 12px 0;
   line-height: 1.5;
   color: #ccc;
