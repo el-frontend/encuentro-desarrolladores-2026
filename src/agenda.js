@@ -103,12 +103,12 @@ export const slides = [
     ],
     '50%',
   ],
-  ['Patrocinan', 'Presentación de patrocinadores', 2, 'havana', [], 'center', 'opening'],
-  ['Principal', 'Patrocinio principal', 3, 'learn', [], 'center', 'featured'],
+  ['Plataformas', 'API de tasas y guía de apps', 2, 'havana', [], 'center', 'platforms'],
+  ['Pagos', 'Pagos digitales', 3, 'learn', [], 'center', 'payments'],
   ['Gracias', 'Gracias a los patrocinadores', 1, 'havana', [], 'center', 'closing'],
 ]
 // Preserve saved slide IDs and speaker times across deployments.
-export const slideOrder = [0, 8, 1, 4, 3, 9, anecdotesSlide, 5, quickSlide, 7, 10]
+export const slideOrder = [0, 8, 9, 1, 4, 3, anecdotesSlide, 5, quickSlide, 7, 10]
 export const discussionSlides = slideOrder.filter(
   (id) => id !== quickSlide && slides[id][4].length,
 )

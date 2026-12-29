@@ -140,27 +140,91 @@
 .sponsorScene .partnerMarks {
   gap: 4.6cqw;
 }
-.featured .sponsorNames {
-  align-items: flex-start;
+.sponsorScene.platforms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  justify-items: stretch;
 }
-.featured .sponsorLead {
-  font-size: 3.5cqw;
-  text-align: left;
+.sponsorScene.payments {
+  place-items: stretch;
 }
-.featured .sponsorLead small {
-  font-size: 2.4cqw;
+.sponsorPresentation {
+  --accent: #ffd0a9;
+  --wash: #39251f;
+  display: grid;
+  align-content: start;
+  gap: 1.65cqw;
+  padding: 10cqw 5.2cqw 6cqw;
+  color: #fff6ed;
+  background: linear-gradient(150deg, var(--wash), #151418f2 62%, #151418b3);
 }
-.featured .art {
-  mask-image: linear-gradient(90deg, transparent 20%, #000);
-  opacity: 0.48;
+.sponsorPresentation.mono {
+  --accent: #ff9b85;
+  --wash: #3a1d28;
+  border-left: 1px solid #fff6ed38;
 }
-.featured .sponsorContent {
-  text-align: left;
+.sponsorPresentation.regular {
+  --accent: #9ce9cf;
+  --wash: #163630;
+  grid-template-columns: 40% minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 6cqw;
+  padding-block: 9cqw;
 }
-.featured p {
-  width: 56%;
-  margin: 2.5cqw 0 0;
-  font: 2.25cqw/1.35 Space;
+.sponsorIdentity .sponsorMark {
+  height: 5.2cqw;
+  width: max-content;
+  font-size: 3.45cqw;
+}
+.sponsorIdentity .sponsorMark.mono span {
+  color: var(--accent);
+}
+.sponsorIdentity .sponsorMark.regular {
+  font-size: 4.7cqw;
+  height: 8cqw;
+}
+.sponsorIdentity h1 {
+  margin: 1.15cqw 0 0;
+  font: 700 4.05cqw/1.02 Space, sans-serif;
+  letter-spacing: -0.17cqw;
+  text-wrap: balance;
+}
+.payments .sponsorIdentity h1 {
+  font-size: 5.6cqw;
+}
+.sponsorPresentation ul {
+  display: grid;
+  gap: 0.75cqw;
+  margin: 0;
+  padding-left: 2.3cqw;
+  font: 2.45cqw/1.25 Space, sans-serif;
+}
+.sponsorPresentation li::marker {
+  color: var(--accent);
+}
+.sponsorDestinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65cqw;
+  margin-top: 1.45cqw;
+}
+.sponsorDestinations a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding: 0.8cqw 1.25cqw;
+  border: 1px solid #ffffff36;
+  border-radius: 0.55cqw;
+  color: var(--accent);
+  background: #141216;
+  font: 1.85cqw/1.2 Mono, monospace;
+  text-decoration: none;
+}
+.sponsorDestinations a:hover,
+.sponsorDestinations a:focus-visible {
+  border-color: currentColor;
+  text-decoration: underline;
 }
 .sponsorControls {
   display: grid;

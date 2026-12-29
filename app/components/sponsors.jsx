@@ -21,7 +21,7 @@ function Brand({ brand, linked }) {
   )
 }
 
-function Brands({ brands, featured = false, linked = false }) {
+function Brands({ brands, linked = false }) {
   return (
     <div className="sponsorNames">
       <div className="sponsorLead">
@@ -32,13 +32,11 @@ function Brands({ brands, featured = false, linked = false }) {
           ))}
         </div>
       </div>
-      {!featured && (
-        <div className="partnerMarks">
-          {brands.partners.map((brand) => (
-            <Brand key={brand.name} brand={brand} linked={linked} />
-          ))}
-        </div>
-      )}
+      <div className="partnerMarks">
+        {brands.partners.map((brand) => (
+          <Brand key={brand.name} brand={brand} linked={linked} />
+        ))}
+      </div>
     </div>
   )
 }
@@ -87,24 +85,48 @@ export function SponsorControls({ room }) {
   )
 }
 
+function SponsorPresentation({ brand }) {
+  const { title, benefits, links } = brand.presentation
+  return (
+    <section className={'sponsorPresentation ' + brand.style} aria-label={brand.name}>
+      <div className="sponsorIdentity">
+        <Brand brand={brand} />
+        <h1>{title}</h1>
+      </div>
+      <div>
+        <ul>
+          {benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
+        </ul>
+        <div className="sponsorDestinations">
+          {links.map(({ label, url }) => {
+            const address = url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')
+            return (
+              <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${label} (${address})`}>
+                {address} <span aria-hidden="true">↗</span>
+              </a>
+            )
+          })}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function SponsorSlide({ kind, brands }) {
   if (!brands) return null
-  const featured = kind === 'featured'
   return (
     <div className={'sponsorScene ' + kind}>
       <div className="art" />
-      <div className="sponsorContent">
-        {!featured && (
-          <h1>{kind === 'opening' ? 'Nos acompañan' : '¡Gracias por hacerlo posible!'}</h1>
-        )}
-        <Brands brands={brands} featured={featured} />
-        {featured && (
-          <p>
-            Gracias por apoyar a la comunidad de desarrolladores cubanos y hacer posibles los
-            sorteos del encuentro.
-          </p>
-        )}
-      </div>
+      {kind === 'closing' ? (
+        <div className="sponsorContent">
+          <h1>¡Gracias por hacerlo posible!</h1>
+          <Brands brands={brands} />
+        </div>
+      ) : (
+        brands.main.filter(({ presentation }) => presentation?.slide === kind).map((brand) => (
+          <SponsorPresentation key={brand.name} brand={brand} />
+        ))
+      )}
     </div>
   )
 }

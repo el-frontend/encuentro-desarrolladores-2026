@@ -344,8 +344,10 @@ export function transition(current, event, actor, now = Date.now()) {
     case 'sponsors':
       if (typeof event.visible !== 'boolean' || event.visible === state.sponsorsVisible) return
       state.sponsorsVisible = event.visible
-      if (!event.visible && slides[state.index][6])
-        state.index = slideOrder[slideOrder.indexOf(state.index) - 1]
+      if (!event.visible && slides[state.index][6]) {
+        const preceding = slideOrder.slice(0, slideOrder.indexOf(state.index))
+        state.index = preceding.findLast((id) => !slides[id][6]) ?? 0
+      }
       break
     case 'slide':
       if (active !== -1 || !orderFor(state).includes(index)) return

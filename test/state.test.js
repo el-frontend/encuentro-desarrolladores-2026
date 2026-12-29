@@ -262,8 +262,9 @@ test('Sponsor intermissions preserve the original slide IDs, clocks and answers'
   assert.deepEqual(next.blocks.slice(0, 8), saved.blocks)
   assert.equal(next.blocks[slideOrder[1]], 0)
   assert.equal(slides[next.index][0], 'Tier List')
-  assert.equal(slides[slideOrder[1]][6], 'opening')
-  assert.equal(slides[slideOrder[5]][6], 'featured')
+  assert.deepEqual(slideOrder.slice(0, 4), [0, 8, 9, 1])
+  assert.equal(slides[slideOrder[1]][6], 'platforms')
+  assert.equal(slides[slideOrder[2]][6], 'payments')
   assert.equal(slides[slideOrder.at(-1)][6], 'closing')
   assert.deepEqual(
     [...new Set(slideOrder)].sort((a, b) => a - b),
@@ -292,7 +293,7 @@ test('Sponsors default to hidden. Only moderation can publish or retract the thr
   }
   for (const [index, prior] of [
     [8, 0],
-    [9, 3],
+    [9, 0],
     [10, 7],
   ]) {
     const current = apply(visible, 'slide', { index })

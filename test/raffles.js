@@ -123,6 +123,7 @@ try {
   await participantChat.getByText(participantText, { exact: true }).waitFor()
   await hostChat.getByRole('button', { name: 'Cerrar chat' }).click()
   await shot(participant, 'participant-chat')
+  await participantChat.getByRole('button', { name: 'Cerrar chat' }).click()
   await home.goto(origin)
   await home.getByText('Acceso por invitación').waitFor()
   await viewer.goto(origin + '/sorteos')
@@ -219,11 +220,36 @@ try {
   assert.equal(await notice.getAttribute('href'), '/sorteos')
   assert.equal(await host.locator('#strip button').count(), 11)
   await host.click('#next')
-  await checkLogos(screen, '.opening')
-  await shot(screen, 'intro')
-  await host.click('[data-slide="9"]')
-  await checkLogos(screen, '.featured', mainSponsors)
-  await shot(screen, 'featured')
+  await checkLogos(screen, '.platforms', ['elTOQUE', 'Cubapk'])
+  await participant.locator('.platforms').waitFor()
+  await shot(screen, 'platforms')
+  await shot(participant, 'platforms-mobile')
+  for (const tab of [screen, participant]) {
+    const eltoque = tab.getByRole('region', { name: 'elTOQUE' })
+    const cubapk = tab.getByRole('region', { name: 'Cubapk' })
+    await eltoque.getByText(/Consulta tres meses/).waitFor()
+    await cubapk.getByText(/conexiones lentas/).waitFor()
+    const left = await eltoque.boundingBox()
+    const right = await cubapk.boundingBox()
+    assert.equal(left.y, right.y)
+    assert.ok(left.x + left.width <= right.x + 1)
+    for (const [link, url] of [
+      [eltoque.getByRole('link', { name: /Documentación de la API/ }), 'https://tasas.eltoque.com/docs/'],
+      [eltoque.getByRole('link', { name: /Solicitar acceso/ }), 'https://tasas-token.eltoque.com/'],
+      [cubapk.getByRole('link'), 'https://cubapk.com/'],
+    ]) {
+      assert.equal(await link.getAttribute('href'), url)
+      await link.click({ trial: true })
+    }
+  }
+  await host.click('#next')
+  await checkLogos(screen, '.payments', ['QvaPay'])
+  await screen.getByText(/enlaces de cobro/).waitFor()
+  assert.equal(await screen.getByRole('link', { name: /Abrir QvaPay/ }).getAttribute('href'), 'https://www.qvapay.com/')
+  assert.equal(await screen.getByRole('link', { name: /Documentación de la API/ }).getAttribute('href'), 'https://www.qvapay.com/docs')
+  await shot(screen, 'payments')
+  await host.click('#next')
+  await screen.getByText(/Qué haces hoy/).waitFor()
   await host.click('[data-slide="10"]')
   await checkLogos(screen, '.closing')
   await admin.reload()
