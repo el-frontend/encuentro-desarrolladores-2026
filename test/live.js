@@ -49,6 +49,11 @@ try {
     const nonce = policy.match(/'nonce-([^']+)'/)?.[1]
     assert.ok(nonce && html.includes('nonce="' + nonce + '"'))
     assert.ok(!capture.includes(nonce))
+    const beacons = html.match(/<script\b[^>]*\bdata-cf-beacon=[^>]*>/g) ?? []
+    assert.equal(beacons.length, 1)
+    assert.ok(beacons[0].includes('nonce="' + nonce + '"'))
+    assert.ok(beacons[0].includes('src="https://static.cloudflareinsights.com/beacon.min.js"'))
+    assert.match(policy, /connect-src [^;]*https:\/\/cloudflareinsights\.com\/cdn-cgi\/rum/)
   }
   assert.equal((await fetch(origin + '/art/logo.svg')).status, 200)
   assert.equal((await fetch(origin + '/live')).status, 426)

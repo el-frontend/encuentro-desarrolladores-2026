@@ -16,6 +16,7 @@ export default async function handleRequest(request, status, headers, context) {
   headers.set('Permissions-Policy', 'microphone=(), camera=(), geolocation=()')
   headers.set('X-Content-Type-Options', 'nosniff')
   if (import.meta.env.PROD) {
+    const socketOrigin = new URL(request.url).origin.replace(/^http/, 'ws')
     headers.set(
       'Content-Security-Policy',
       [
@@ -23,7 +24,7 @@ export default async function handleRequest(request, status, headers, context) {
         "script-src 'self' 'nonce-" + nonce + "'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
-        "connect-src 'self' " + new URL(request.url).origin.replace(/^http/, 'ws'),
+        `connect-src 'self' ${socketOrigin} https://cloudflareinsights.com/cdn-cgi/rum`,
         "object-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'none'",

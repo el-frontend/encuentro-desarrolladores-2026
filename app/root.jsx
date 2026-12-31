@@ -25,6 +25,14 @@ export function Layout({ children }) {
       <body>
         {children}
         <Scripts nonce={nonce} />
+        {import.meta.env.PROD && (
+          <script
+            type="module"
+            nonce={nonce}
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon='{"token": "2c231a3e381e435b8b63d2a18f1954bd"}'
+          />
+        )}
       </body>
     </html>
   )
